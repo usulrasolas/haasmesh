@@ -52,11 +52,10 @@
 <br>
 <h3>Other misc setup</h3>
 <form>
-  <input type="button" value="Update these scripts from github" onclick="updatehaasmesh()"> <input type="button" value="Update the firmware from dropbox" onclick="updatefirmware()"> 
+  <input type="button" value="Update these scripts from github" onclick="updatehaasmesh()"> <input type="button" value="Update the firmware from GitHub release" onclick="updatefirmware()"> 
   <input type="button" value="Reboot node(s)" onclick="rebootnode()"> <input type="button" value="Reset node(s) to factory state" onclick="factoryreset()"> 
   <br>
-  <input type="button" value="Rotate Luma ethernet ports" onclick="rotatelumaeth()">
-  <br>
+<br>
 </form>
 <pre id="othercommandout">Command output here</pre>
 
@@ -145,12 +144,6 @@ function myBandwidth() {
   postcmd("/root/script/speednodes.sh","bandwidth");
 }
 
-function rotatelumaeth() {
-  if (confirm("Do you really want to rotate the Luma ethernet ports on this node?")){ 
-    document.getElementById("othercommandout").innerHTML="working...";
-    postcmd("/root/script/rotatelumaeth.sh","othercommandout");
-  }
-}
 function updatehaasmesh() {
   if (confirm("Do you really want to update the scripts (on all nodes if this is a hub!)?")){ 
     document.getElementById("othercommandout").innerHTML="working...";

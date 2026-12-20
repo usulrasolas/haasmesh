@@ -5,65 +5,66 @@ Documentation: https://tinyurl.com/MaxwellMeshDoc
 
 eBay: https://www.ebay.com/sch/i.html?_nkw=maxwell+mesh+wifi
 
-First, add required packages to the openWRT build:
+## Building images (OpenWrt 25.12)
+
+Supported devices: `rt3200` (Belkin RT3200 / Linksys E8450 UBI), `luma` (Luma WRTQ-329ACN), `ea8300` (Linksys EA8300), `ew72` (COMFAST CF-EW72).
+The other `etc/config/*_<device>` files are from older releases and are not maintained for 25.12.
+
+Wired layout (every device can carry batman-adv backhaul over Ethernet):
+
+| Device | Backhaul (to switch / other node) | Wired clients (in br-lan) | WAN |
+|---|---|---|---|
+| rt3200 | lan3, lan4 | lan1, lan2 | wan |
+| ea8300 | lan1, lan2 (confirm on the first unit) | lan3, lan4 | wan |
+| luma | lan, wan (both) | none, Wi-Fi only | none |
+| ew72 | eth0 (PoE / uplink) | eth1 | none |
+
+Port roles are the `bat_eth*` sections and the `br-lan` ports list in `etc/config/network_<device>`.
+
+One time: put your Wi-Fi secrets in a file OUTSIDE this repo (never commit it):
 <pre>
-make menuconfig
-  
-network -> alfred (with auto bat-hosts? ) batctl-full iperf3
-network -> socat
-network/wirelessAPD -> remove wpad-basic, install wpad-mesh-openssl
-network/filetransfer -> wget
-network/ssh -> openssh-client-utils
-network/vpn -> openvpn-openssl
-network -> banip
-utilities/compression -> unzip
-utilities/editors -> nano
-utilities/bootloader -> uboot-envtools
-kernel/network support-> kmod-batman-adv
-kernel/network support-> kmod-tun (for tailscale VPN)
-kernel/wireless drivers -> kmod-rt2800-usb (for alfa r36a)
-firmware -> ath10k non-ct drivers and kmod-ath10k non-ct (for wave-1 devices only, like archer)
-firmware -> ath10k-firmware-qca9888-ct (for ea8300)
-development -> diffutils
-luci, luci-app-commands, luci-app-openvpn, luci-app-banip
-for luma also add:
-  utilities -> i2c-tools, nand-utils, usbutils
-  kernel/filesystems -> kmod-fs-exfat, kmod-fs-ext4, kmod-fs-vfat, kmod-usb-storage
+printf "MESH_KEY='mesh passphrase, 8-63 characters'\nAP_KEY='initial access-point passphrase, 8-63 characters'\n" > ~/.haasmesh-secrets
+chmod 600 ~/.haasmesh-secrets
+</pre>
+The committed `wireless_*` files only contain the placeholders `__MESH_KEY__` and `__AP_KEY__`.
+
+Build:
+<pre>
+git clone https://git.openwrt.org/openwrt/openwrt.git; cd openwrt
+git checkout v25.12.7
+./scripts/feeds update -a; ./scripts/feeds install -a
+git clone https://github.com/usulrasolas/haasmesh.git
+haasmesh/script/setupnodebuild.sh rt3200     # or luma | ea8300 | ew72
+make download; make -j$(nproc)
+ls bin/targets/*/*/*sysupgrade*
+</pre>
+`setupnodebuild.sh` builds the `files/` overlay (placeholders replaced by your secrets), assembles `.config` from
+`etc/config/diffconfig_common` + `diffconfig_<device>`, runs `make defconfig`, and stops with an error if OpenWrt dropped any requested option.
+If `make` reports the CF-EW72 image is too big, see the comment in `etc/config/diffconfig_ew72`.
+
+First flash of a node that is on an older release: use `sysupgrade -n` (settings cannot be carried across so many releases).
+RT3200 units must be on the UBI layout with the 1.1.0+ bootloader, or the 25.12 image refuses to install.
+
+Updating nodes (firmware and scripts)
+<pre>
+# Packages: scripts use script/pkg.sh, which picks apk (OpenWrt 25.12+) or opkg (older).
+# Scripts: "Update these scripts from github" pulls HAASMESH_REPO (default usulrasolas/haasmesh).
+# Firmware: nodes download a signed release from GitHub, verify it, dry-run sysupgrade -T, then flash.
 </pre>
 
-To add haasmesh to openWRT build:
+Signing firmware (one time, on your build host; needs usign: build it from https://github.com/openwrt/usign or use staging_dir/host/bin/usign)
 <pre>
-cd openwrt
-git clone https://github.com/drandyhaas/haasmesh.git
-haasmesh/script/setupnodebuild.sh [luma|ea8300|ew72|c7v2|c7v5|jetstream|redmi|rt3200]
-cat etc/config/diffconfig_rt3200 >> .config #Append changes to bottom of .config #TODO: support build targets other than rt3200
-make defconfig #Apply changes
-date > files/etc/config/sysupgrade.version.txt
-make -j6
+usign -G -c "haasmesh firmware" -s firmware.sec -p firmware.pub   # keep firmware.sec PRIVATE, never commit it
+cp firmware.pub haasmesh/etc/haasmesh/firmware.pub                # baked into images by setupnodebuild.sh
 </pre>
 
-A full openWRT build with haasmesh:
+Publishing a firmware release (after each build; the version file is the one baked into the images)
 <pre>
-#git clone https://git.openwrt.org/openwrt/openwrt.git #fitst time
-cd openwrt
-git pull
-#Select a specific code revision 
-#git branch -a 
-#git tag 
-#git checkout v21.02.2
-./scripts/feeds update -a
-./scripts/feeds install -a
-#make dirclean #to get rid of json.h error?
-make menuconfig
-#make kernel_menuconfig
-#git clone https://github.com/drandyhaas/haasmesh.git #first time
-cd haasmesh
-git pull
-cd ..
-haasmesh/script/setupnodebuild.sh rt3200
-cat haasmesh/etc/config/diffconfig_rt3200 >> .config #Append changes to bottom of .config
-make defconfig #Apply changes
-date > files/etc/config/sysupgrade.version.txt
-make -j6
-ls -ltr bin/targets/mediatek/mt7622/openwrt-mediatek-mt7622-linksys_e8450-ubi*.itb
+haasmesh/script/signrelease.sh firmware.sec files/etc/config/sysupgrade.version.txt \
+  bin/targets/*/*/*-squashfs-sysupgrade.*
+gh release create firmware --repo usulrasolas/haasmesh --notes "firmware" 2>/dev/null   # first time only
+gh release upload firmware release/* --clobber --repo usulrasolas/haasmesh
 </pre>
+Then use "Update the firmware from GitHub release" in the monitor tab, or run script/updatefirmware.sh on a node (-n resets config).
+The image for each node is chosen from its board name, so no per-device table needs editing when adding a device.
+Those three packages are already in diffconfig_common.

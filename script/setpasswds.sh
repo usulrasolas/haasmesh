@@ -3,11 +3,8 @@ if [ $# -lt 1 ]; then echo "have to enter 1 argument, a pw"; exit; fi
 if [ `/root/script/myip.sh | cut -f 4 -d . ` -eq 1 ]; then
 echo "master hub"
 
-opkg list-installed | grep openssh-client-utils
-if [ $? -eq 1 ]; then 
-  opkg update
-  opkg install openssh-client-utils
-fi
+. /root/script/pkg.sh
+pkg_ensure openssh-client-utils
 
 test -f /root/.ssh/id_rsa
 if [ $? -eq 1 ]; then

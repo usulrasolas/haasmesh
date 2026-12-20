@@ -1,0 +1,5 @@
+# COMFAST CF-EW72 (16 MB flash: if the build reports the image is too big, drop
+# luci-app-openvpn, openvpn-openssl and luci-app-banip/banip for this device)
+CONFIG_TARGET_ath79=y
+CONFIG_TARGET_ath79_generic=y
+CONFIG_TARGET_ath79_generic_DEVICE_comfast_cf-ew72=y

@@ -1,0 +1,4 @@
+# Linksys EA8300 (Dallas)
+CONFIG_TARGET_ipq40xx=y
+CONFIG_TARGET_ipq40xx_generic=y
+CONFIG_TARGET_ipq40xx_generic_DEVICE_linksys_ea8300=y

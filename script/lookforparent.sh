@@ -81,23 +81,8 @@ fi
 #if [ $PARENT -eq 0 ]; then exit; fi
 done # looping until we find a parent
 
-echo "fixing backhaul mac address(es)" # to stop "received packet on bat0 with own address as source address" warnings
-batethmac=`ifconfig | grep HW | grep ^\`uci get network.bat_eth.ifname\` |cut -d ":" -f 3-|sed 's% %%g'`
-uci set network.bat_eth.macaddr="00:${batethmac}"
-if /root/script/model.sh |grep -q "Wavlink WL-WN531A6"; then
- uci set network.d_lan1.macaddr="00:${batethmac}"
- uci set network.d_lan2.macaddr="00:${batethmac}"
-fi
-if /root/script/model.sh |grep -q "Xiaomi Redmi Router AC2100"; then
- uci set network.d_lan2.macaddr="00:${batethmac}"
- uci set network.d_lan3.macaddr="00:${batethmac}"
-fi
-if /root/script/model.sh |grep -q "Linksys E8450"; then
- batethmac=`ifconfig | grep HW | grep lan3 |cut -d ":" -f 3-|sed 's% %%g'`
- echo "setting eth backhaul macs for Linksys E8450 or Belkin RT3200"
- uci set network.bat_eth1.macaddr="00:${batethmac}"
- uci set network.bat_eth2.macaddr="00:${batethmac}"
-fi
+echo "fixing backhaul mac address(es)"
+/root/script/fixbatethmac.sh --no-reload
 
 echo "setting hostname"
 myipshort=`echo $myip | cut -f 4 -d . `

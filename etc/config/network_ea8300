@@ -1,26 +1,35 @@
+# Linksys EA8300 (OpenWrt 25.12): ports lan1-lan4 and wan.
+# lan1, lan2 = batman-adv backhaul (to the switch). lan3, lan4 = wired clients in br-lan.
+# The lanN-to-socket mapping must be confirmed on the first unit (see README); swap here if needed.
 
 config interface 'loopback'
-	option ifname 'lo'
+	option device 'lo'
 	option proto 'static'
 	option ipaddr '127.0.0.1'
 	option netmask '255.0.0.0'
 
 config globals 'globals'
-	option ula_prefix 'fdb0:42d0:69f2::/48'
+	option ula_prefix 'fd49:3716:1dd8::/48'
+
+config device
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'lan3'
+	list ports 'lan4'
+	list ports 'bat0'
 
 config interface 'lan'
-        option type 'bridge'
-        option proto 'static'
-        option netmask '255.255.255.0'
-        option ip6assign '60'
-        option gateway '192.168.2.1'
-        list dns '192.168.2.1'
-        option stp '1'
-        option ipaddr '192.168.2.19'
-	option ifname 'bat0 eth0.101'
+	option device 'br-lan'
+	option proto 'static'
+	option ipaddr '192.168.2.19'
+	option netmask '255.255.255.0'
+	option gateway '192.168.2.1'
+	list dns '192.168.2.1'
+	option ip6assign '60'
 
 config interface 'bat0'
 	option proto 'batadv'
+	option routing_algo 'BATMAN_IV'
 	option aggregated_ogms '1'
 	option ap_isolation '0'
 	option bonding '0'
@@ -31,48 +40,30 @@ config interface 'bat0'
 	option bridge_loop_avoidance '1'
 	option distributed_arp_table '1'
 	option multicast_mode '1'
-	option network_coding '0'
 	option hop_penalty '10'
 	option isolation_mark '0x00000000/0x00000000'
-	option routing_algo 'BATMAN_IV'
 
 config interface 'bat_mesh0'
 	option mtu '2304'
 	option proto 'batadv_hardif'
 	option master 'bat0'
 
-config device
-	option name eth0
-	option mtu 1600
-
-config interface 'bat_eth'
-	option mtu '1600'
+config interface 'bat_eth1'
+	option mtu '1560'
 	option proto 'batadv_hardif'
 	option master 'bat0'
-	option ifname 'eth0.102'
+	option device 'lan1'
+
+config interface 'bat_eth2'
+	option mtu '1560'
+	option proto 'batadv_hardif'
+	option master 'bat0'
+	option device 'lan2'
 
 config interface 'wan'
-	option ifname 'eth1'
+	option device 'wan'
 	option proto 'dhcp'
 
 config interface 'wan6'
-	option ifname 'eth1'
+	option device 'wan'
 	option proto 'dhcpv6'
-
-config switch
-	option name 'switch0'
-	option reset '1'
-	option enable_vlan '1'
-
-config switch_vlan
-	option device 'switch0'
-	option vlan '101'
-	option vid '101'
-	option ports '0t 3 4'
-
-config switch_vlan
-	option device 'switch0'
-	option vlan '102'
-	option vid '102'
-	option ports '0t 1 2'
-

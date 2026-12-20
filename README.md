@@ -7,6 +7,8 @@ eBay: https://www.ebay.com/sch/i.html?_nkw=maxwell+mesh+wifi
 
 ## Building images (OpenWrt 25.12)
 
+Reflashing an existing mesh? Follow [RUNBOOK.md](RUNBOOK.md).
+
 Supported devices: `rt3200` (Belkin RT3200 / Linksys E8450 UBI), `luma` (Luma WRTQ-329ACN), `ea8300` (Linksys EA8300), `ew72` (COMFAST CF-EW72).
 The other `etc/config/*_<device>` files are from older releases and are not maintained for 25.12.
 

@@ -1,0 +1,98 @@
+# Reflash runbook: whole mesh to OpenWrt 25.12.7
+
+Your fleet (from the `foreachnode.sh` output): 3x Belkin RT3200 (.1 hub, .2, .3), 2x Linksys EA8300 (.5, .6),
+CF-EW72 outdoor (.8; you own 3), at least one Luma (.15 was unreachable), plus any nodes that are down.
+
+Items marked **[unverified]** are things I could not test from here. Stop and check them on the first unit.
+
+## 0. Rules that prevent most disasters
+1. **One fresh node at a time.** Every freshly flashed node comes up as `192.168.2.19` (the "dummy node" address). Two at once will collide.
+2. **Never flash a unit you have not identified.** Run `cat /tmp/sysinfo/board_name` first. Expected values: `linksys,e8450-ubi`, `linksys,ea8300`, `luma,wrtq-329acn`, `comfast,cf-ew72`.
+3. **Always dry-run first:** `sysupgrade -T <image>`. If it prints anything other than silence, do not flash. Do not use `-F`.
+4. **Use `-n`** (no config kept). Your old nodes are on 19.07 or old snapshots, so settings cannot carry over, and the new network config replaces them anyway.
+5. **Keep the old image / a config backup** for each device type in case you need to go back: on each old node run `sysupgrade -b /tmp/old.tar.gz` and copy it off.
+6. A reset of 5+ seconds on a running node erases its settings and password (your firmware's `rc.button/reset`).
+
+## 1. Prepare (once, on your build machine)
+1. Secrets file (outside the repo): see README, "Building images". **Pick new keys.** The old ones are in git history.
+2. Signing key (optional for first flash, required for self-update later):
+   `usign -G -c "haasmesh firmware" -s firmware.sec -p firmware.pub`, keep `firmware.sec` private,
+   put `firmware.pub` at `etc/haasmesh/firmware.pub` in the repo, commit that one file.
+3. Build the four images (README has the exact commands). The device names are `rt3200`, `luma`, `ea8300`, `ew72`.
+   - Run `make` once per device. Re-run `setupnodebuild.sh <device>` before each build (it resets `files/` and `.config`).
+   - **CF-EW72:** if the build says the image is too big, drop the packages named in `etc/config/diffconfig_ew72`, rebuild.
+   - Images land in `bin/targets/*/*/` as `*-squashfs-sysupgrade.*`. Keep one per device type.
+
+## 2. Bench island (before touching the live mesh)
+Goal: prove the images and the port layout on units you can reach, with the live mesh off.
+1. Flash one **RT3200** first (section 3a). Give it a WAN uplink so it becomes the hub (`192.168.2.1`).
+2. Flash one **EA8300** (3b) and join it to that hub.
+3. Flash a **Luma** (3c) and a **CF-EW72** (3d) the same way.
+4. Run the checks in section 4 on each. Confirm wired backhaul works between at least two of them.
+
+Do not put bench nodes on the production switch until the old mesh is retired: a node on the same wire as old nodes
+joins the old batman mesh and can take a DHCP lease from the old hub **[unverified; expected from how batman-adv works]**.
+
+## 3. Flashing each device
+Reach a node by laptop: plug into a **client** port with a static address like `192.168.2.100/24`, then `ssh root@<ip>`.
+Copy the image with **`scp -O`** (OpenWrt has no sftp server, and modern `scp` needs `-O`):
+
+```bash
+scp -O bin/targets/<target>/<subtarget>/<image> root@<node-ip>:/tmp/
+ssh root@<node-ip>
+cat /tmp/sysinfo/board_name          # confirm the model
+sysupgrade -T /tmp/<image>           # dry run: must print nothing
+sysupgrade -n -v /tmp/<image>        # flashes and reboots; the ssh session will drop
+```
+
+### 3a. Belkin RT3200 (`linksys,e8450-ubi`)
+- Client ports: `lan1`, `lan2`. Backhaul: `lan3`, `lan4`. WAN: `wan`.
+- If `sysupgrade -T` mentions the **SPI-NAND flash layout / UBI installer 1.1.0+**, the unit has the old bootloader layout.
+  Stop. Run the current OpenWrt "UBI installer" for the E8450 first **[unverified; follow the OpenWrt E8450 page, I have not tested the procedure]**.
+- The hub is the RT3200 whose `wan` has a non-`192.168.2.x` address; it becomes `192.168.2.1` on its own.
+
+### 3b. Linksys EA8300 (`linksys,ea8300`)
+- You are going from **19.07.4** to 25.12.7. Dry-run carefully. If `-T` reports an image or layout error, **stop and tell me.**
+- Port mapping is **[unverified]**: I set `lan1`, `lan2` = backhaul and `lan3`, `lan4` = clients. After the first boot, plug a cable
+  into one socket at a time and run `ip -br link`; see which `lanN` shows `UP`. If it is backwards, swap the names in
+  `etc/config/network_ea8300` and rebuild.
+
+### 3c. Luma WRTQ-329ACN (`luma,wrtq-329acn`)
+- It has **no wired client port** (both `lan` and `wan` are backhaul). Reach a bench unit over Wi-Fi:
+  join the SSID `HaasMeshNewNode` (password = your `AP_KEY`), then `ssh root@192.168.2.19`.
+- Current firmware version is unknown, so dry-run first. The unit that rejected its password needs a 5+ second reset first.
+- The LED ring is controlled by `i2cset`; if it stays dark after boot, check `i2cdetect -y 2` **[unverified]**.
+
+### 3d. COMFAST CF-EW72 (`comfast,cf-ew72`)
+- `eth0` = PoE/uplink = **backhaul** (to the indoor RT3200 in the outbuilding). `eth1` = client port.
+- **Flash the other two indoors before mounting.** Power through the PoE injector into `eth0`; connect the laptop to `eth1`
+  (the client port), because `eth0` is a batman port, not a bridge port.
+- The one already on a roof: you can flash it remotely over the old mesh with the same commands, but it will leave the old mesh
+  on the new key and stay unreachable until the new network is up around it. Do this last.
+
+## 4. First-boot checks (every unit)
+```bash
+cat /tmp/sysinfo/board_name; grep DISTRIB_RELEASE /etc/openwrt_release     # expect 25.12.7
+passwd                                                                     # set a root password right away
+ip -br link                                                                # ports and mesh0 present
+batctl if                                                                  # lists mesh0 plus the backhaul ports
+batctl o | head                                                            # originators = other nodes visible
+uci show network | grep -E "bat_eth|macaddr"                               # backhaul MACs start with 00:
+iwinfo | grep -E "ESSID|Mode"                                              # mesh0 and the AP up
+```
+Pass: model matches, mesh0 up, `batctl o` shows at least one other node, backhaul ports in `batctl if`.
+
+## 5. Cut over the live mesh
+1. Order: non-hub indoor nodes first, then outbuilding nodes, then outdoor EW72s, **hub last.**
+2. After each unit: run section 4, then from the hub `script/setpasswds.sh '<password>'` to push your SSH key and password (run it once the unit appears in `script/nodes.sh`).
+3. When every old node is replaced, flash the hub (3a), plug WAN in, and confirm the nodes re-attach.
+4. Set the real Wi-Fi name and password: run `script/setapssidpw.sh '<ssid>' '<password>'` on the hub to replace the temporary `HaasMeshNewNode` SSID.
+
+## 6. If something goes wrong
+- **Does not boot:** hold reset 5+ seconds. If still dead, use the device's recovery method (U-Boot/TFTP or serial) **[unverified per device]**.
+- **Node reachable only at `192.168.2.19`:** it never found a parent. Check backhaul cables, then `batctl o`.
+- **Dry-run complains:** stop. Do not force.
+- **Whole mesh down:** flash the hub from a laptop on its `lan1`; it works standalone without any other node.
+
+## 7. After the migration
+Publish signed firmware (README, "Signing firmware" and "Publishing a firmware release") so later updates run from the monitor tab.

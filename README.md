@@ -36,37 +36,55 @@ git clone https://git.openwrt.org/openwrt/openwrt.git; cd openwrt
 git checkout v25.12.7
 ./scripts/feeds update -a; ./scripts/feeds install -a
 git clone https://github.com/usulrasolas/haasmesh.git
-haasmesh/script/setupnodebuild.sh rt3200     # or luma | ea8300 | ew72
+export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)   # ONE value for every device of this release
+haasmesh/script/setupnodebuild.sh rt3200         # or luma | ea8300 | ew72
 make download; make -j$(nproc)
 ls bin/targets/*/*/*sysupgrade*
 </pre>
+
+There are two kinds of image:
+- **Local image** (the default): your real Wi-Fi keys are baked in. Use it for the first flash of a node. **Never upload it anywhere.** Anyone who gets the file can read the keys out of it.
+- **Release image** (`setupnodebuild.sh --publish <device>`): the key placeholders stay unfilled, so it is safe to publish. Nodes only ever install it with their own config kept (see "Updating nodes").
 `setupnodebuild.sh` builds the `files/` overlay (placeholders replaced by your secrets), assembles `.config` from
 `etc/config/diffconfig_common` + `diffconfig_<device>`, runs `make defconfig`, and stops with an error if OpenWrt dropped any requested option.
 If `make` reports the CF-EW72 image is too big, see the comment in `etc/config/diffconfig_ew72`.
 
-First flash of a node that is on an older release: use `sysupgrade -n` (settings cannot be carried across so many releases).
-RT3200 units must be on the UBI layout with the 1.1.0+ bootloader, or the 25.12 image refuses to install.
+First flash of a node that is on an older release: use a local image with `sysupgrade -n` (settings cannot be carried across so many releases).
+
+RT3200: the 25.12 image declares flash-layout version 2.0 (`compat_version`). `sysupgrade -T` compares that with what the running system declares and refuses with the message
+"SPI-NAND flash layout changes require bootloader update. Please run the UBI installer version 1.1.0+" when they differ. Never use `-F`.
+A unit that reports board `linksys,e8450` (without `-ubi`) has the old layout and is not supported by this image.
+
+A freshly flashed node serves no DHCP until `lookforparent.sh` finds out whether it is the hub (the build writes `dhcp.lan.ignore=1` into the image only; it is not in `etc/`, so script updates never touch it).
 
 Updating nodes (firmware and scripts)
 <pre>
 # Packages: scripts use script/pkg.sh, which picks apk (OpenWrt 25.12+) or opkg (older).
 # Scripts: "Update these scripts from github" pulls HAASMESH_REPO (default usulrasolas/haasmesh).
-# Firmware: nodes download a signed release from GitHub, verify it, dry-run sysupgrade -T, then flash.
+# Firmware: nodes download a signed release from GitHub, verify it, dry-run sysupgrade -T, then flash with their config kept.
+#           Release versions are 12-digit timestamps; an equal or older release is ignored (FORCE=1 overrides).
 </pre>
 
 Signing firmware (one time, on your build host; needs usign: build it from https://github.com/openwrt/usign or use staging_dir/host/bin/usign)
 <pre>
 usign -G -c "haasmesh firmware" -s firmware.sec -p firmware.pub   # keep firmware.sec PRIVATE, never commit it
-cp firmware.pub haasmesh/etc/haasmesh/firmware.pub                # baked into images by setupnodebuild.sh
+cp firmware.pub haasmesh/etc/haasmesh/firmware.pub                # then COMMIT it, before building any image
 </pre>
+Images only trust the key that was in the repo when they were built. A node that already holds a real key keeps it when scripts are updated (`setupnode.sh` never replaces it with the placeholder).
 
-Publishing a firmware release (after each build; the version file is the one baked into the images)
+Publishing a firmware release. Build each device with `--publish` and the SAME `HAASMESH_VERSION`, and pass only those fresh images:
 <pre>
-haasmesh/script/signrelease.sh firmware.sec files/etc/config/sysupgrade.version.txt \
-  bin/targets/*/*/*-squashfs-sysupgrade.*
+haasmesh/script/setupnodebuild.sh --publish rt3200 && make -j$(nproc)    # repeat for luma, ea8300, ew72
+haasmesh/script/signrelease.sh firmware.sec haasmesh-version.txt <the four fresh *-squashfs-sysupgrade.* files>
 gh release create firmware --repo usulrasolas/haasmesh --notes "firmware" 2>/dev/null   # first time only
 gh release upload firmware release/* --clobber --repo usulrasolas/haasmesh
 </pre>
-Then use "Update the firmware from GitHub release" in the monitor tab, or run script/updatefirmware.sh on a node (-n resets config).
+`signrelease.sh` refuses duplicate boards (stale images), unsafe file names, a version that is not 12 digits, a placeholder public key, and a secret key that does not match the committed public key.
+Then use "Update the firmware from GitHub release" in the monitor tab, or run script/updatefirmware.sh on a node. It always keeps the node's config.
 The image for each node is chosen from its board name, so no per-device table needs editing when adding a device.
-Those three packages are already in diffconfig_common.
+`usign`, `wget-ssl` and `ca-bundle` are already in diffconfig_common.
+
+Security model (what the signature does and does not protect)
+- Protects: firmware images. Nodes install only images whose checksum list is signed by your offline key, never an older release, and only for their own board.
+- Does not protect: the script updater. "Update these scripts from github" runs the repository's `master` as root on every node, unsigned. Whoever controls the GitHub account controls the nodes. Turn on 2FA and keep `firmware.sec` off GitHub and off the build server.
+- The Wi-Fi keys that were committed before this change are still in git history: treat them as public and use new ones.

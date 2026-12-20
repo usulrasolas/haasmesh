@@ -12,7 +12,7 @@ else
 
       echo "Installing python and speedtest"
       echo "running" > /tmp/speedtestlock
-      ( pkg_update && pkg_install python3-pip && pip3 install speedtest-cli && rm /tmp/speedtestlock ) &> /root/speedtest.log &
+      ( pkg_update && pkg_install python3-pip && pip3 install speedtest-cli; rm -f /tmp/speedtestlock ) &> /root/speedtest.log &
 
       #To uninstall:
       #pip3 uninstall speedtest-cli

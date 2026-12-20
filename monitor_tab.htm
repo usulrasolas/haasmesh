@@ -90,19 +90,19 @@ function noderefresh(){
 function changenodepass(){
   if (confirm("Do you really want to change the root login password?")){
   document.getElementById("commandout").innerHTML="working...";
-  postcmd("/root/script/setpasswds.sh "+document.getElementById("nodepass").value,"commandout");
+  postcmd("/root/script/setpasswds.sh "+shq(document.getElementById("nodepass").value),"commandout");
   }
 }
 function changeapssidpass(){
   if (confirm("Do you really want to change the access point SSID and password?")){
   document.getElementById("commandout").innerHTML="working...";
-  postcmd("/root/script/setapssidpw.sh "+document.getElementById("apssid").value+" "+document.getElementById("appass").value,"commandout");
+  postcmd("/root/script/setapssidpw.sh "+shq(document.getElementById("apssid").value)+" "+shq(document.getElementById("appass").value),"commandout");
   }
 }
 function changemeshnamepass(){
   if (confirm("Do you really want to change the hidden mesh name and password?")){
   document.getElementById("commandout").innerHTML="working...";
-  postcmd("/root/script/setmeshssidpw.sh "+document.getElementById("meshname").value+" "+document.getElementById("meshpass").value,"commandout");
+  postcmd("/root/script/setmeshssidpw.sh "+shq(document.getElementById("meshname").value)+" "+shq(document.getElementById("meshpass").value),"commandout");
   }
 }
 
@@ -178,6 +178,8 @@ function myMap() {
   postcmd("/root/script/makebatmap.sh","map");
 }
 
+// single-quote a value so the shell on the node reads back exactly what was typed
+function shq(v) { return "'" + String(v).replace(/'/g, "'\\''") + "'"; }
 function postcmd(cmd,elem) {
     (new XHR()).post("<%=luci.dispatcher.build_url("admin", "haas_mesh_tab", "webcmd")%>", {"cmd":cmd}, function(x) {
         document.getElementById(elem).innerHTML = x.response ;

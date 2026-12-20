@@ -12,7 +12,13 @@ fi
 #don't ask
 rm -f script/script
 
+# never let the repo's placeholder signing key replace a real key already on this node
+KEEPKEY=""
+if [ -s /etc/haasmesh/firmware.pub ] && ! grep -q CHANGE_ME /etc/haasmesh/firmware.pub; then
+  KEEPKEY=/tmp/firmware.pub.keep; cp /etc/haasmesh/firmware.pub $KEEPKEY
+fi
 cp -r haasmesh/etc/* /etc/
+if [ -n "$KEEPKEY" ]; then cp $KEEPKEY /etc/haasmesh/firmware.pub; rm -f $KEEPKEY; fi
 mkdir -p /usr/lib/lua/luci/controller/myapp; ln -fs /root/haasmesh/haas_mesh_tab.lua  /usr/lib/lua/luci/controller/myapp/haas_mesh_tab.lua
 mkdir -p /usr/lib/lua/luci/view/myapp; ln -fs /root/haasmesh/monitor_tab.htm /usr/lib/lua/luci/view/myapp/monitor_tab.htm
 cp haasmesh/newhaasnode /www/cgi-bin/

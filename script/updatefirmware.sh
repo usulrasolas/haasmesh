@@ -1,11 +1,16 @@
 #!/bin/sh
-# Usage: updatefirmware.sh [-n]      -n = do not keep config (reset to defaults)
+# Usage: updatefirmware.sh            (FORCE=1 to accept an equal or older release)
 #
 # Fetches this board's sysupgrade image from a GitHub release, verifies a usign
 # signature over the checksum list and the image's sha256, dry-runs
 # "sysupgrade -T", and only then flashes. Nothing is flashed on any failure.
+# The node's own configuration is ALWAYS kept: release images carry placeholder
+# Wi-Fi keys (they are public), so a reset-to-defaults flash would leave a node with a
+# publicly known key. Do the first flash of a node by hand with a local image instead.
 #
-# FORCE=1 reflashes even if the version is unchanged.
+# Release versions are 12-digit timestamps (YYYYMMDDHHMM). A release that is not newer than
+# the installed one is refused, so an old signed release cannot be replayed as a downgrade.
+#
 # Override for testing / another fork:
 #   HAASMESH_FW_REPO=owner/repo  HAASMESH_FW_TAG=firmware  HAASMESH_FW_BASE=<url>
 REPO=${HAASMESH_FW_REPO:-usulrasolas/haasmesh}
@@ -15,14 +20,17 @@ PUBKEY=${HAASMESH_FW_PUBKEY:-/etc/haasmesh/firmware.pub}
 VERFILE=${HAASMESH_FW_VERFILE:-/etc/config/sysupgrade.version.txt}
 BOARDFILE=${HAASMESH_FW_BOARDFILE:-/tmp/sysinfo/board_name}
 W=${HAASMESH_FW_WORKDIR:-/tmp/fwupdate}
+LOCK=${HAASMESH_FW_LOCK:-/tmp/updatefirmware.lock}
+MINFREE_KB=${HAASMESH_FW_MINFREE_KB:-30000}
 
 die() { echo "updatefirmware: $*" >&2; exit 1; }
 
-case "$1" in
-  "") KEEP="" ;;
-  -n) KEEP="-n" ;;
-  *)  die "unknown option '$1' (only -n is accepted)" ;;
-esac
+[ $# -eq 0 ] || die "no options accepted (config is always kept)"
+
+# one run at a time; the lock stays in place once a flash is scheduled (the node reboots)
+mkdir "$LOCK" 2>/dev/null || die "another update is running or a flash is already scheduled"
+SCHEDULED=0
+trap '[ "$SCHEDULED" = 1 ] || rmdir "$LOCK" 2>/dev/null' EXIT
 
 [ -s "$PUBKEY" ] && ! grep -q CHANGE_ME "$PUBKEY" || die "no firmware signing key at $PUBKEY"
 command -v usign >/dev/null 2>&1 || die "usign is not installed"
@@ -33,6 +41,8 @@ tag=$(echo "$board" | tr ',' '_')    # e.g. luma_wrtq-329acn
 echo "Board: $board"
 
 rm -rf "$W"; mkdir -p "$W"; cd "$W" || die "cannot enter $W"
+avail=$(df -k "$W" | awk 'NR==2 {print $4}')
+[ "${avail:-0}" -ge "$MINFREE_KB" ] || die "not enough free RAM-disk space in $W (${avail:-?} kB, need $MINFREE_KB)"
 get() { wget -q -O "$1" "$BASE/$1" || die "download failed: $BASE/$1"; }
 
 get sha256sums
@@ -46,22 +56,29 @@ verify() {
   have=$(sha256sum "$1" | cut -d' ' -f1)
   [ "$want" = "$have" ] || die "checksum mismatch for $1"
 }
+isver() { case "$1" in [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) return 0;; *) return 1;; esac; }
 
 get version.txt; verify version.txt
-if [ -z "$FORCE" ] && cmp -s version.txt "$VERFILE"; then
-  echo "No new firmware"; exit 0
+new=$(cat version.txt)
+isver "$new" || die "release version '$new' is not a 12-digit timestamp"
+cur=$(cat "$VERFILE" 2>/dev/null)
+isver "$cur" || cur=000000000000          # installed build predates versioned releases
+if [ -z "$FORCE" ] && ! [ "$new" \> "$cur" ]; then
+  echo "No new firmware (release $new, installed $cur)"; exit 0
 fi
 
 matches=$(awk '{n=$2; sub(/^\*/,"",n); print n}' sha256sums | grep -F -- "-${tag}-squashfs-sysupgrade.")
 [ -n "$matches" ] || die "no image for board '$tag' in this release"
 [ "$(echo "$matches" | wc -l)" -eq 1 ] || die "more than one image matches '$tag': $matches"
 img=$matches
+case "$img" in */*|*[!A-Za-z0-9._+-]*) die "unsafe image name '$img'";; esac
 
 echo "Getting $img"
 get "$img"; verify "$img"
 
 sysupgrade -T "$img" || die "sysupgrade rejected $img (dry run), not flashing"
 
-echo "Upgrading with sysupgrade -v $KEEP $img in 30 seconds"
+echo "Upgrading to $new with sysupgrade -v $img in 30 seconds (config kept)"
 sync
-( sleep 30 && sysupgrade -v $KEEP "$W/$img" > /tmp/updatefirmware.txt 2>&1 ) &
+SCHEDULED=1
+( sleep 30 && sysupgrade -v "$W/$img" > /tmp/updatefirmware.txt 2>&1 ) &

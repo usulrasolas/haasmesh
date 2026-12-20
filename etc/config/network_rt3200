@@ -44,7 +44,6 @@ config interface 'lan'
 	option ip6assign '60'
         option gateway '192.168.2.1'
         list dns '192.168.2.1'
-        option stp '1'
 
 config interface 'wan'
 	option device 'wan'

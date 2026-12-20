@@ -11,14 +11,17 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
 3. **Always dry-run first:** `sysupgrade -T <image>`. If it prints anything other than silence, do not flash. Do not use `-F`.
 4. **Use `-n`** (no config kept). Your old nodes are on 19.07 or old snapshots, so settings cannot carry over, and the new network config replaces them anyway.
 5. **Keep the old image / a config backup** for each device type in case you need to go back: on each old node run `sysupgrade -b /tmp/old.tar.gz` and copy it off.
-6. A reset of 5+ seconds on a running node erases its settings and password (your firmware's `rc.button/reset`).
+6. **Never upload a local image.** The images you flash by hand contain your Wi-Fi keys. Only `--publish` builds are safe to put on GitHub.
+7. A reset of 5+ seconds on a running node erases its settings and password (your firmware's `rc.button/reset`).
 
 ## 1. Prepare (once, on your build machine)
 1. Secrets file (outside the repo): see README, "Building images". **Pick new keys.** The old ones are in git history.
-2. Signing key (optional for first flash, required for self-update later):
+2. Signing key (not needed for the first flash, required for self-update later):
    `usign -G -c "haasmesh firmware" -s firmware.sec -p firmware.pub`, keep `firmware.sec` private,
-   put `firmware.pub` at `etc/haasmesh/firmware.pub` in the repo, commit that one file.
-3. Build the four images (README has the exact commands). The device names are `rt3200`, `luma`, `ea8300`, `ew72`.
+   put `firmware.pub` at `etc/haasmesh/firmware.pub` in the repo and **commit it before you build any image**
+   (an image only trusts the key that was in the repo when it was built).
+3. Build the four LOCAL images for the first flash (README has the exact commands). The device names are `rt3200`, `luma`, `ea8300`, `ew72`.
+   - `export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)` once, and use the same value for all four builds.
    - Run `make` once per device. Re-run `setupnodebuild.sh <device>` before each build (it resets `files/` and `.config`).
    - **CF-EW72:** if the build says the image is too big, drop the packages named in `etc/config/diffconfig_ew72`, rebuild.
    - Images land in `bin/targets/*/*/` as `*-squashfs-sysupgrade.*`. Keep one per device type.
@@ -32,6 +35,7 @@ Goal: prove the images and the port layout on units you can reach, with the live
 
 Do not put bench nodes on the production switch until the old mesh is retired: a node on the same wire as old nodes
 joins the old batman mesh and can take a DHCP lease from the old hub **[unverified; expected from how batman-adv works]**.
+A freshly flashed node does not hand out DHCP leases itself: the image ships with `dhcp.lan.ignore=1` and only the hub enables it.
 
 ## 3. Flashing each device
 Reach a node by laptop: plug into a **client** port with a static address like `192.168.2.100/24`, then `ssh root@<ip>`.
@@ -47,8 +51,11 @@ sysupgrade -n -v /tmp/<image>        # flashes and reboots; the ssh session will
 
 ### 3a. Belkin RT3200 (`linksys,e8450-ubi`)
 - Client ports: `lan1`, `lan2`. Backhaul: `lan3`, `lan4`. WAN: `wan`.
-- If `sysupgrade -T` mentions the **SPI-NAND flash layout / UBI installer 1.1.0+**, the unit has the old bootloader layout.
-  Stop. Run the current OpenWrt "UBI installer" for the E8450 first **[unverified; follow the OpenWrt E8450 page, I have not tested the procedure]**.
+- The 25.12 image declares flash-layout version 2.0. A unit still on the old layout declares 1.0, so `sysupgrade -T` fails with
+  "SPI-NAND flash layout changes require bootloader update. Please run the UBI installer version 1.1.0+". That check exists in the
+  OpenWrt source (`lib/upgrade/fwtool.sh`) but I have not seen it fire on a real unit. If it fires: stop, do not use `-F`, and run the OpenWrt
+  UBI installer for the E8450 first **[unverified; follow the OpenWrt E8450 page, I have not tested that procedure]**.
+- A unit whose board name is `linksys,e8450` (no `-ubi`) is on the old layout and cannot take this image at all. Stop.
 - The hub is the RT3200 whose `wan` has a non-`192.168.2.x` address; it becomes `192.168.2.1` on its own.
 
 ### 3b. Linksys EA8300 (`linksys,ea8300`)
@@ -96,3 +103,5 @@ Pass: model matches, mesh0 up, `batctl o` shows at least one other node, backhau
 
 ## 7. After the migration
 Publish signed firmware (README, "Signing firmware" and "Publishing a firmware release") so later updates run from the monitor tab.
+Release images come from `setupnodebuild.sh --publish` builds (placeholders kept), never from the local images you flashed by hand.
+Updates keep each node's own config; a node that is on a build older than the versioned releases is treated as version 0 and upgrades once.

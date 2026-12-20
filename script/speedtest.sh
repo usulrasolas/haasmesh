@@ -1,3 +1,4 @@
+. /root/script/pkg.sh
 if [ -f /usr/bin/speedtest ]; then
   rm -f /root/speedtest.log
   speedtest --no-pre-allocate --no-upload
@@ -11,7 +12,7 @@ else
 
       echo "Installing python and speedtest"
       echo "running" > /tmp/speedtestlock
-      ( opkg update && opkg install python3-pip && pip3 install speedtest-cli && rm /tmp/speedtestlock ) &> /root/speedtest.log &
+      ( pkg_update && pkg_install python3-pip && pip3 install speedtest-cli && rm /tmp/speedtestlock ) &> /root/speedtest.log &
 
       #To uninstall:
       #pip3 uninstall speedtest-cli

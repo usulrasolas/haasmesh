@@ -67,3 +67,27 @@ date > files/etc/config/sysupgrade.version.txt
 make -j6
 ls -ltr bin/targets/mediatek/mt7622/openwrt-mediatek-mt7622-linksys_e8450-ubi*.itb
 </pre>
+
+Updating nodes (firmware and scripts)
+<pre>
+# Packages: scripts use script/pkg.sh, which picks apk (OpenWrt 25.12+) or opkg (older).
+# Scripts: "Update these scripts from github" pulls HAASMESH_REPO (default usulrasolas/haasmesh).
+# Firmware: nodes download a signed release from GitHub, verify it, dry-run sysupgrade -T, then flash.
+</pre>
+
+Signing firmware (one time, on your build host; needs usign: build it from https://github.com/openwrt/usign or use staging_dir/host/bin/usign)
+<pre>
+usign -G -c "haasmesh firmware" -s firmware.sec -p firmware.pub   # keep firmware.sec PRIVATE, never commit it
+cp firmware.pub haasmesh/etc/haasmesh/firmware.pub                # baked into images by setupnodebuild.sh
+</pre>
+
+Publishing a firmware release (after each build; the version file is the one baked into the images)
+<pre>
+haasmesh/script/signrelease.sh firmware.sec files/etc/config/sysupgrade.version.txt \
+  bin/targets/*/*/*-squashfs-sysupgrade.*
+gh release create firmware --repo usulrasolas/haasmesh --notes "firmware" 2>/dev/null   # first time only
+gh release upload firmware release/* --clobber --repo usulrasolas/haasmesh
+</pre>
+Then use "Update the firmware from GitHub release" in the monitor tab, or run script/updatefirmware.sh on a node (-n resets config).
+The image for each node is chosen from its board name, so no per-device table needs editing when adding a device.
+Images must include: usign, wget-ssl, ca-bundle (see the diffconfig files).

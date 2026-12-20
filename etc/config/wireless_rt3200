@@ -1,9 +1,10 @@
-# Secrets are placeholders (__MESH_KEY__, __AP_KEY__); script/setupnodebuild.sh fills them in from your untracked secrets file.
+# The two Wi-Fi passphrases below are build-time placeholders, filled in by script/setupnodebuild.sh.
 
 config wifi-device 'radio0'
         option type 'mac80211'
         option path 'platform/18000000.wmac'
         option band '2g'
+        option country 'US'
         option cell_density '0'
         option htmode 'HT40'
         option channel 'auto'

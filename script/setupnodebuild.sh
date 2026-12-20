@@ -2,8 +2,15 @@
 # Prepare an OpenWrt build tree for one haasmesh device.
 #
 #   cd openwrt
-#   haasmesh/script/setupnodebuild.sh <rt3200|luma|ea8300|ew72>
+#   export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)      # ONE value for every device of a release
+#   haasmesh/script/setupnodebuild.sh [--publish] <rt3200|luma|ea8300|ew72>
 #   make -j$(nproc)
+#
+# Two kinds of image:
+#   (default)   LOCAL image: your real Wi-Fi secrets are baked in. Use it for the first flash
+#               (sysupgrade -n). NEVER upload it anywhere: anyone who gets the file can read the keys.
+#   --publish   RELEASE image: the secret placeholders stay unfilled. Only for self-updates
+#               (script/updatefirmware.sh keeps the node's own config). Safe to upload.
 #
 # Secrets (never in git) come from a file OUTSIDE this repo, default ~/.haasmesh-secrets,
 # or the path in $HAASMESH_SECRETS. It is a shell fragment with two lines:
@@ -15,24 +22,38 @@ H=haasmesh
 COMMON_DEVICES="rt3200 luma ea8300 ew72"
 die() { echo "setupnodebuild: $*" >&2; exit 1; }
 
+publish=0
+if [ "$1" = "--publish" ]; then publish=1; shift; fi
 dev=$1
-[ -n "$dev" ] || die "usage: $0 <device>   (run from the openwrt directory)"
+[ -n "$dev" ] || die "usage: $0 [--publish] <device>   (run from the openwrt directory)"
 [ -d "$H/etc/config" ] || die "run from the openwrt directory that contains $H/"
 [ -f "$H/etc/config/network_$dev" ] && [ -f "$H/etc/config/wireless_$dev" ] || die "no network_/wireless_ config for '$dev'"
 
-# ---- secrets
-SECRETS=${HAASMESH_SECRETS:-$HOME/.haasmesh-secrets}
-[ -r "$SECRETS" ] || die "secrets file $SECRETS not found (see header of this script)"
-MESH_KEY=; AP_KEY=
-. "$SECRETS"
-for v in MESH_KEY AP_KEY; do
-  eval val=\$$v
-  [ -n "$val" ] || die "$v is empty in $SECRETS"
-  [ "${#val}" -ge 8 ] && [ "${#val}" -le 63 ] || die "$v must be 8-63 characters"
-  case "$val" in *"'"*|*[![:print:]]*) die "$v may only contain printable characters and no quote (')";; esac
-  case "$val" in *CHANGE_ME*|*__*KEY__*) die "$v still looks like a placeholder";; esac
-done
-export MESH_KEY AP_KEY
+# ---- release version: must be identical for every device of one release
+if [ -z "$HAASMESH_VERSION" ]; then
+  HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)
+  echo "WARNING: HAASMESH_VERSION not set; using $HAASMESH_VERSION. Builds of other devices would get a different version." >&2
+fi
+case "$HAASMESH_VERSION" in
+  [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+  *) die "HAASMESH_VERSION must be exactly 12 digits, e.g. \$(date -u +%Y%m%d%H%M)";;
+esac
+
+# ---- secrets (local images only)
+if [ $publish -eq 0 ]; then
+  SECRETS=${HAASMESH_SECRETS:-$HOME/.haasmesh-secrets}
+  [ -r "$SECRETS" ] || die "secrets file $SECRETS not found (see header of this script)"
+  MESH_KEY=; AP_KEY=
+  . "$SECRETS"
+  for v in MESH_KEY AP_KEY; do
+    eval val=\$$v
+    [ -n "$val" ] || die "$v is empty in $SECRETS"
+    [ "${#val}" -ge 8 ] && [ "${#val}" -le 63 ] || die "$v must be 8-63 characters"
+    case "$val" in *"'"*|*[![:print:]]*) die "$v may only contain printable characters and no quote (')";; esac
+    case "$val" in *CHANGE_ME*|*__*KEY__*) die "$v still looks like a placeholder";; esac
+  done
+  export MESH_KEY AP_KEY
+fi
 
 # ---- files/ overlay
 rm -rf files
@@ -42,12 +63,27 @@ cp -r $H/etc/* files/etc/
 rm -f files/etc/config/diffconfig_* files/etc/config/network_* files/etc/config/wireless_*
 cp $H/etc/config/network_$dev files/etc/config/network
 cp $H/etc/config/wireless_$dev files/etc/config/wireless
-# literal (no sed escaping issues) placeholder substitution
+if [ $publish -eq 0 ]; then
+  # literal (no sed escaping issues) placeholder substitution
+  awk '
+    function rep(s, tok, val,   i) { while ((i = index(s, tok))) s = substr(s,1,i-1) val substr(s,i+length(tok)); return s }
+    { $0 = rep($0, "__MESH_KEY__", ENVIRON["MESH_KEY"]); $0 = rep($0, "__AP_KEY__", ENVIRON["AP_KEY"]); print }
+  ' files/etc/config/wireless > files/etc/config/wireless.new && mv files/etc/config/wireless.new files/etc/config/wireless
+  if grep -q '__[A-Z_]*_KEY__' files/etc/config/wireless; then die "unreplaced secret placeholder left in wireless config"; fi
+else
+  grep -q '__MESH_KEY__' files/etc/config/wireless || die "publish build is missing its placeholders (would a real key be inside?)"
+fi
+
+# a freshly flashed node must not hand out DHCP leases until lookforparent.sh knows it is the hub
+# (stock lan DHCP is on; lookforparent.sh removes 'ignore' on the hub and sets it on nodes)
+DHCP_STOCK=package/network/services/dnsmasq/files/dhcp.conf
+[ -f $DHCP_STOCK ] || die "cannot find stock $DHCP_STOCK (is this an OpenWrt tree?)"
 awk '
-  function rep(s, tok, val,   i) { while ((i = index(s, tok))) s = substr(s,1,i-1) val substr(s,i+length(tok)); return s }
-  { $0 = rep($0, "__MESH_KEY__", ENVIRON["MESH_KEY"]); $0 = rep($0, "__AP_KEY__", ENVIRON["AP_KEY"]); print }
-' files/etc/config/wireless > files/etc/config/wireless.new && mv files/etc/config/wireless.new files/etc/config/wireless
-if grep -q '__[A-Z_]*_KEY__' files/etc/config/wireless; then die "unreplaced secret placeholder left in wireless config"; fi
+  { print }
+  /^config dhcp[ \t]+.?lan.?[ \t]*$/ { print "\toption ignore\t1"; done=1 }
+  END { if (!done) exit 1 }
+' $DHCP_STOCK > files/etc/config/dhcp || die "stock dhcp config has no lan stanza to patch"
+grep -q "option ignore" files/etc/config/dhcp || die "failed to add DHCP ignore to lan"
 
 mkdir -p files/root; cp -r $H/script files/root/
 mkdir -p files/usr/lib/lua/luci/controller/myapp; cp $H/haas_mesh_tab.lua files/usr/lib/lua/luci/controller/myapp/
@@ -58,7 +94,8 @@ cp -r $H/node_modules files/www/
 cp $H/dotbottom.html $H/dottop.html files/www/
 cp $H/index.html files/www/
 mkdir -p files/lib/upgrade/keep.d; cp $H/keep.d/ssh files/lib/upgrade/keep.d/
-date > files/etc/config/sysupgrade.version.txt   # compared by script/updatefirmware.sh
+echo "$HAASMESH_VERSION" > files/etc/config/sysupgrade.version.txt   # compared by script/updatefirmware.sh
+echo "$HAASMESH_VERSION" > haasmesh-version.txt                      # feed this file to script/signrelease.sh
 
 if grep -q CHANGE_ME files/etc/haasmesh/firmware.pub 2>/dev/null; then
   echo "WARNING: etc/haasmesh/firmware.pub is still the placeholder; nodes built now cannot self-update firmware." >&2
@@ -70,7 +107,6 @@ case " $COMMON_DEVICES " in
     cat $H/etc/config/diffconfig_common $H/etc/config/diffconfig_$dev > .config
     make defconfig
     # fail if OpenWrt silently dropped anything we asked for
-    bad=0
     for f in common $dev; do
       grep -E '^(CONFIG_[A-Za-z0-9_.+-]+=[ym]|# CONFIG_[A-Za-z0-9_.+-]+ is not set)$' $H/etc/config/diffconfig_$f | while read -r line; do
         grep -qxF "$line" .config || echo "DROPPED: $line"
@@ -82,3 +118,5 @@ case " $COMMON_DEVICES " in
     ;;
   *) echo "Note: '$dev' has no managed diffconfig; select its target/packages yourself (menuconfig) or append $H/etc/config/diffconfig_$dev." ;;
 esac
+if [ $publish -eq 1 ]; then echo "RELEASE image ($HAASMESH_VERSION): placeholders kept, safe to publish; flash only with config kept."
+else echo "LOCAL image ($HAASMESH_VERSION): secrets are baked in. Do NOT upload this image."; fi

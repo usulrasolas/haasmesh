@@ -43,7 +43,7 @@ git clone https://github.com/usulrasolas/haasmesh.git
 export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)   # ONE value for every device of this release
 haasmesh/script/setupnodebuild.sh rt3200         # or luma | ea8300 | ew72
 make download; make -j$(nproc)
-ls bin/targets/*/*/*sysupgrade*
+ls bin/targets/*/*/*sysupgrade* bin/targets/*/*/*factory*   # the EA8300 first migration needs the factory image
 </pre>
 
 There are two kinds of image:
@@ -59,8 +59,12 @@ RT3200: the 25.12 image declares flash-layout version 2.0 (`compat_version`). `s
 "SPI-NAND flash layout changes require bootloader update. Please run the UBI installer version 1.1.0+" when they differ. Never use `-F`.
 A unit that reports board `linksys,e8450` (without `-ubi`) has the old layout and is not supported by this image.
 
-Luma and EA8300 (ipq40xx): the image moves the switch from swconfig to DSA (`compat_version 1.1`, "Config cannot be migrated from swconfig to DSA"). From a node on a release that
-predates that, `sysupgrade -n` alone is refused and `-F -n` is the intended one-time migration (details and the checks to do first are in RUNBOOK.md). Later 25.12 to 25.12 updates need neither.
+Luma (ipq40xx): the image moves the switch from swconfig to DSA (`compat_version 1.1`, "Config cannot be migrated from swconfig to DSA"). From a node on a release that
+predates that, `sysupgrade -n` is required, and firmware too old to know about compat versions needs `-F -n` once (checks listed in RUNBOOK.md).
+
+EA8300: a different and more serious case. The image declares `compat_version 2.0` because the kernel partition must grow: first `fw_setenv kernsize 500000` on the running node,
+then install the **factory** image with `sysupgrade -n -F`. Do not use the sysupgrade image for that first migration. Full steps and stop conditions are in RUNBOOK.md section 3b.
+Later 25.12 to 25.12 updates need neither.
 
 A freshly flashed node serves no DHCP until `lookforparent.sh` finds out whether it is the hub (the build writes `dhcp.lan.ignore=1` into the image only; it is not in `etc/`, so script updates never touch it).
 

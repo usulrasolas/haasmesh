@@ -59,6 +59,9 @@ RT3200: the 25.12 image declares flash-layout version 2.0 (`compat_version`). `s
 "SPI-NAND flash layout changes require bootloader update. Please run the UBI installer version 1.1.0+" when they differ. Never use `-F`.
 A unit that reports board `linksys,e8450` (without `-ubi`) has the old layout and is not supported by this image.
 
+Luma and EA8300 (ipq40xx): the image moves the switch from swconfig to DSA (`compat_version 1.1`, "Config cannot be migrated from swconfig to DSA"). From a node on a release that
+predates that, `sysupgrade -n` alone is refused and `-F -n` is the intended one-time migration (details and the checks to do first are in RUNBOOK.md). Later 25.12 to 25.12 updates need neither.
+
 A freshly flashed node serves no DHCP until `lookforparent.sh` finds out whether it is the hub (the build writes `dhcp.lan.ignore=1` into the image only; it is not in `etc/`, so script updates never touch it).
 
 Updating nodes (firmware and scripts)

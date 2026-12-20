@@ -1,0 +1,6 @@
+# Luma Home WRTQ-329ACN
+CONFIG_TARGET_ipq40xx=y
+CONFIG_TARGET_ipq40xx_generic=y
+CONFIG_TARGET_ipq40xx_generic_DEVICE_luma_wrtq-329acn=y
+# LED ring is driven with i2cset (script/flashled.sh, lookforparent.sh)
+CONFIG_PACKAGE_i2c-tools=y

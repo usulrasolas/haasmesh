@@ -1,0 +1,7 @@
+# never commit secrets or signing keys
+*.secrets
+.haasmesh-secrets
+firmware.sec
+*.sec
+files/
+release/

@@ -30,6 +30,10 @@ chmod 600 ~/.haasmesh-secrets
 </pre>
 The committed `wireless_*` files only contain the placeholders `__MESH_KEY__` and `__AP_KEY__`.
 
+Build host needs the usual OpenWrt packages plus, for the RT3200 (it builds U-Boot as part of the image), `swig`, `python3-dev`, `python3-setuptools`, `python3-pyelftools`, `bison`, `flex`, `libssl-dev`, `libgnutls28-dev`, `uuid-dev`. On Debian/Ubuntu:
+<pre>
+sudo apt install build-essential clang flex bison g++ gawk gcc-multilib gettext git libncurses-dev libssl-dev python3-distutils python3-setuptools python3-dev python3-pyelftools rsync swig unzip zlib1g-dev file wget libgnutls28-dev uuid-dev
+</pre>
 Build:
 <pre>
 git clone https://git.openwrt.org/openwrt/openwrt.git; cd openwrt

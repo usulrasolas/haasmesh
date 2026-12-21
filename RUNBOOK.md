@@ -8,7 +8,9 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
 ## 0. Rules that prevent most disasters
 1. **One fresh node at a time.** Every freshly flashed node comes up as `192.168.2.19` (the "dummy node" address). Two at once will collide.
 2. **Never flash a unit you have not identified.** Run `cat /tmp/sysinfo/board_name` first. Expected values: `linksys,e8450-ubi`, `linksys,ea8300`, `luma,wrtq-329acn`, `comfast,cf-ew72`.
-3. **Always dry-run first:** `sysupgrade -T <image>`. If it prints anything other than silence, do not flash. Do not use `-F`.
+3. **Always dry-run first, with the same options you will flash with:** `sysupgrade -T -n <image>`. Silence means the image is accepted.
+   Anything else: read the message and follow the device's section below. `-F` switches the safety checks off, so it is allowed only in the two
+   migrations described in 3b (EA8300, factory image after the `kernsize` change) and 3c (Luma, after its checks). **Never** use `-F` on an RT3200.
 4. **Use `-n`** (no config kept). Your old nodes are on 19.07 or old snapshots, so settings cannot carry over, and the new network config replaces them anyway.
 5. **Keep the old image / a config backup** for each device type in case you need to go back: on each old node run `sysupgrade -b /tmp/old.tar.gz` and copy it off.
 6. **Never upload a local image.** The images you flash by hand contain your Wi-Fi keys. Only `--publish` builds are safe to put on GitHub.
@@ -45,12 +47,13 @@ Copy the image with **`scp -O`** (OpenWrt has no sftp server, and modern `scp` n
 scp -O bin/targets/<target>/<subtarget>/<image> root@<node-ip>:/tmp/
 ssh root@<node-ip>
 cat /tmp/sysinfo/board_name          # confirm the model
-sysupgrade -T /tmp/<image>           # dry run: must print nothing
+sysupgrade -T -n /tmp/<image>        # dry run with the flash options: silence = accepted (see 3a-3d for the exceptions)
 sysupgrade -n -v /tmp/<image>        # flashes and reboots; the ssh session will drop
 ```
 
 ### 3a. Belkin RT3200 (`linksys,e8450-ubi`)
 - Client ports: `lan1`, `lan2`. Backhaul: `lan3`, `lan4`. WAN: `wan`.
+- `sysupgrade` refuses a **major** layout mismatch even with `-n`, and the real fix is the bootloader, so `-F` would make it worse. Never force it here.
 - The 25.12 image declares flash-layout version 2.0. A unit still on the old layout declares 1.0, so `sysupgrade -T` fails with
   "SPI-NAND flash layout changes require bootloader update. Please run the UBI installer version 1.1.0+". That check exists in the
   OpenWrt source (`lib/upgrade/fwtool.sh`) but I have not seen it fire on a real unit. If it fires: stop, do not use `-F`, and run the OpenWrt
@@ -58,8 +61,19 @@ sysupgrade -n -v /tmp/<image>        # flashes and reboots; the ssh session will
 - A unit whose board name is `linksys,e8450` (no `-ubi`) is on the old layout and cannot take this image at all. Stop.
 - The hub is the RT3200 whose `wan` has a non-`192.168.2.x` address; it becomes `192.168.2.1` on its own.
 
-### 3b. Linksys EA8300 (`linksys,ea8300`)
-- You are going from **19.07.4** to 25.12.7. Dry-run carefully. If `-T` reports an image or layout error, **stop and tell me.**
+### 3b. Linksys EA8300 (`linksys,ea8300`): needs a bootloader setting first
+The 25.12 kernel no longer fits the old kernel partition. The image declares `compat_version 2.0` and carries this instruction itself:
+set the U-Boot variable `kernsize`, then install the **factory** image (not the sysupgrade image) with `-n -F`.
+You are on **19.07.4**. Do this on ONE unit first **[unverified on a real unit; I have not run it]**. Getting the order wrong can leave the unit unbootable.
+1. Check the model: `cat /tmp/sysinfo/board_name` must print exactly `linksys,ea8300`.
+2. Check the tool exists and works: `which fw_setenv fw_printenv`, then `fw_printenv kernsize`. If the tools are missing on the old firmware:
+   `opkg update && opkg install uboot-envtools` (the node needs internet access). `fw_printenv` must print the U-Boot variables without errors. If it errors, STOP.
+3. `fw_setenv kernsize 500000`, then confirm `fw_printenv kernsize` prints `kernsize=500000`. If either step fails, STOP and do not flash.
+4. Copy the **factory** image `openwrt-ipq40xx-generic-linksys_ea8300-squashfs-factory.bin` (about 16 MB) to `/tmp` with `scp -O`. Do **not** use the `...-sysupgrade.bin` file for this first migration.
+5. `sysupgrade -n -F -v /tmp/openwrt-ipq40xx-generic-linksys_ea8300-squashfs-factory.bin`. The force flag is what the image's own message requires.
+6. Wait several minutes. If it does not come back, do not keep power-cycling blindly: tell me what the LEDs do. Linksys units normally fall back to the other firmware slot after failed boots,
+   but I have not verified that for this model.
+After this one migration the unit is on layout 2.0, and later 25.12 updates use the normal sysupgrade image (`script/updatefirmware.sh`) with no force.
 - Port mapping is **[unverified]**: I set `lan1`, `lan2` = backhaul and `lan3`, `lan4` = clients. After the first boot, plug a cable
   into one socket at a time and run `ip -br link`; see which `lanN` shows `UP`. If it is backwards, swap the names in
   `etc/config/network_ea8300` and rebuild.
@@ -67,7 +81,10 @@ sysupgrade -n -v /tmp/<image>        # flashes and reboots; the ssh session will
 ### 3c. Luma WRTQ-329ACN (`luma,wrtq-329acn`)
 - It has **no wired client port** (both `lan` and `wan` are backhaul). Reach a bench unit over Wi-Fi:
   join the SSID `HaasMeshNewNode` (password = your `AP_KEY`), then `ssh root@192.168.2.19`.
-- Current firmware version is unknown, so dry-run first. The unit that rejected its password needs a 5+ second reset first.
+- Current firmware version is unknown, so dry-run first (`sysupgrade -T -n`). A unit already on a 25.12-era firmware passes silently. An older one
+  says the device is "not supported by this image" with "Image version mismatch ... force required" (swconfig to DSA), and these three checks apply before `-F -n`
+  (board name exactly `luma,wrtq-329acn`, the `luma_wrtq-329acn` image, nothing else in the message) **[unverified on a real unit]**.
+- The unit that rejected its password needs a 5+ second reset first.
 - The LED ring is controlled by `i2cset`; if it stays dark after boot, check `i2cdetect -y 2` **[unverified]**.
 
 ### 3d. COMFAST CF-EW72 (`comfast,cf-ew72`)

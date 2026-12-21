@@ -1,0 +1,5 @@
+# Keep every text file LF on every platform. Git for Windows would otherwise check shell scripts
+# out as CRLF, which breaks them on the nodes ("\r: not found") and in the build.
+* text=auto eol=lf
+*.sh text eol=lf
+*.lua text eol=lf

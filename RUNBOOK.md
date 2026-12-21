@@ -39,8 +39,31 @@ Do not put bench nodes on the production switch until the old mesh is retired: a
 joins the old batman mesh and can take a DHCP lease from the old hub **[unverified; expected from how batman-adv works]**.
 A freshly flashed node does not hand out DHCP leases itself: the image ships with `dhcp.lan.ignore=1` and only the hub enables it.
 
+## 2b. Flashing laptop setup (Lubuntu / Ubuntu)
+Any Linux laptop works. Lubuntu is Ubuntu underneath, so the steps are the same.
+```bash
+sudo apt install openssh-client network-manager
+```
+- **Wired client port.** A freshly flashed node serves no DHCP, so give the laptop a fixed address. Find your wired device with `nmcli device status` (for example `enp3s0`), then:
+  ```bash
+  nmcli connection add type ethernet ifname enp3s0 con-name haasbench ipv4.method manual ipv4.addresses 192.168.2.100/24 ipv6.method ignore
+  nmcli connection up haasbench          # undo later: nmcli connection delete haasbench
+  ```
+  The graphical way is `nm-connection-editor`: IPv4 tab, Method "Manual", address `192.168.2.100`, netmask `255.255.255.0`. The `nmcli` lines are **[unverified here: no NetworkManager in my sandbox]**.
+- **Luma over Wi-Fi** (it has no wired client port): same idea, with a fixed address because the node gives out no leases.
+  ```bash
+  nmcli connection add type wifi ifname wlp2s0 con-name haaswifi ssid HaasMeshNewNode wifi-sec.key-mgmt wpa-psk wifi-sec.psk '<your AP_KEY>' ipv4.method manual ipv4.addresses 192.168.2.100/24 ipv6.method ignore
+  nmcli connection up haaswifi
+  ```
+- **Every freshly flashed node is `192.168.2.19` with a new SSH host key.** The second time you connect, `ssh` refuses with "REMOTE HOST IDENTIFICATION HAS CHANGED".
+  After each flash run `ssh-keygen -R 192.168.2.19`, then connect again. (Tested: this removes the stale entry.)
+- **Use `scp -O`.** Ubuntu 24.04 ships OpenSSH 9.6, whose `scp` speaks SFTP by default, and OpenWrt has no SFTP server. `-O` selects the old protocol (tested: accepted by 9.6).
+- A fresh node has no root password, and its own login banner says so; `ssh root@192.168.2.19` should log straight in **[unverified on hardware]**. If it asks for a password, the unit is not fresh.
+- Windows: build inside WSL2 Ubuntu with the repo in the Linux filesystem (not `/mnt/c`), and do the flashing from the Linux laptop. `.gitattributes` keeps shell scripts LF so a Windows checkout does not break them. Windows is otherwise not covered here.
+
 ## 3. Flashing each device
-Reach a node by laptop: plug into a **client** port with a static address like `192.168.2.100/24`, then `ssh root@<ip>`.
+Reach a node by laptop: plug into a **client** port with a static address like `192.168.2.100/24` (setup in section 2b), then `ssh root@<ip>`.
+After every flash of a node at `192.168.2.19`, run `ssh-keygen -R 192.168.2.19` first, or ssh refuses (new host key).
 Copy the image with **`scp -O`** (OpenWrt has no sftp server, and modern `scp` needs `-O`):
 
 ```bash

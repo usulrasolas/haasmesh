@@ -42,6 +42,7 @@ fi
 if cat /sys/firmware/devicetree/base/model | grep -q "COMFAST CF-EW72"; then
 echo "EW72"
 led=/sys/class/leds/cf-ew72\:blue\:wlan
+[ -d "$led" ] || led=/sys/class/leds/blue\:wlan   # name on OpenWrt 21.02 and later
 fi
 
 if cat /sys/firmware/devicetree/base/model | grep -q "Compex WPJ419 Haas"; then

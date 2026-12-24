@@ -18,6 +18,8 @@ if [ -s /etc/haasmesh/firmware.pub ] && ! grep -q CHANGE_ME /etc/haasmesh/firmwa
   KEEPKEY=/tmp/firmware.pub.keep; cp /etc/haasmesh/firmware.pub $KEEPKEY
 fi
 cp -r haasmesh/etc/* /etc/
+# build inputs, not node config: diffconfig_* are not uci files and make "uci show" print parse errors
+rm -f /etc/config/diffconfig_* /etc/config/network_* /etc/config/wireless_*
 if [ -n "$KEEPKEY" ]; then cp $KEEPKEY /etc/haasmesh/firmware.pub; rm -f $KEEPKEY; fi
 mkdir -p /usr/lib/lua/luci/controller/myapp; ln -fs /root/haasmesh/haas_mesh_tab.lua  /usr/lib/lua/luci/controller/myapp/haas_mesh_tab.lua
 mkdir -p /usr/lib/lua/luci/view/myapp; ln -fs /root/haasmesh/monitor_tab.htm /usr/lib/lua/luci/view/myapp/monitor_tab.htm

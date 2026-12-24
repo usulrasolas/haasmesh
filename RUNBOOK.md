@@ -10,11 +10,13 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
 2. **Never flash a unit you have not identified.** Run `cat /tmp/sysinfo/board_name` first. Expected values: `linksys,e8450-ubi`, `linksys,ea8300`, `luma,wrtq-329acn`, `comfast,cf-ew72`.
 3. **Always dry-run first, with the same options you will flash with:** `sysupgrade -T -n <image>`. Silence means the image is accepted.
    Anything else: read the message and follow the device's section below. `-F` switches the safety checks off, so it is allowed only in the two
-   migrations described in 3b (EA8300, factory image after the `kernsize` change) and 3c (Luma, after its checks). **Never** use `-F` on an RT3200.
+   migrations described in 3b (EA8300 step B, factory image after the `kernsize` change) and 3c (Luma, after its checks). **Never** use `-F` on an RT3200.
 4. **Use `-n`** (no config kept). Your old nodes are on 19.07 or old snapshots, so settings cannot carry over, and the new network config replaces them anyway.
 5. **Keep the old image / a config backup** for each device type in case you need to go back: on each old node run `sysupgrade -b /tmp/old.tar.gz` and copy it off.
 6. **Never upload a local image.** The images you flash by hand contain your Wi-Fi keys. Only `--publish` builds are safe to put on GitHub.
-7. A reset of 5+ seconds on a running node erases its settings and password (your firmware's `rc.button/reset`).
+7. A reset of 5+ seconds on a running node erases its settings and password (your firmware's `rc.button/reset`), and so does
+   "Reset node(s) to factory state" in the monitor tab. On a node that has since self-updated to a release image, the reset also leaves
+   **Wi-Fi off** (release images hold no real keys): reach it by wire at `192.168.2.19` and re-flash a local image with `sysupgrade -n`.
 
 ## 1. Prepare (once, on your build machine)
 1. Secrets file (outside the repo): see README, "Building images". **Pick new keys.** The old ones are in git history.
@@ -84,19 +86,42 @@ sysupgrade -n -v /tmp/<image>        # flashes and reboots; the ssh session will
 - A unit whose board name is `linksys,e8450` (no `-ubi`) is on the old layout and cannot take this image at all. Stop.
 - The hub is the RT3200 whose `wan` has a non-`192.168.2.x` address; it becomes `192.168.2.1` on its own.
 
-### 3b. Linksys EA8300 (`linksys,ea8300`): needs a bootloader setting first
-The 25.12 kernel no longer fits the old kernel partition. The image declares `compat_version 2.0` and carries this instruction itself:
+### 3b. Linksys EA8300 (`linksys,ea8300`): two flashes from 19.07, and a bootloader setting
+The 25.12 kernel no longer fits the old 3 MB kernel partition. The image declares `compat_version 2.0` and carries this instruction itself:
 set the U-Boot variable `kernsize`, then install the **factory** image (not the sysupgrade image) with `-n -F`.
-You are on **19.07.4**. Do this on ONE unit first **[unverified on a real unit; I have not run it]**. Getting the order wrong can leave the unit unbootable.
-1. Check the model: `cat /tmp/sysinfo/board_name` must print exactly `linksys,ea8300`.
-2. Check the tool exists and works: `which fw_setenv fw_printenv`, then `fw_printenv kernsize`. If the tools are missing on the old firmware:
-   `opkg update && opkg install uboot-envtools` (the node needs internet access). `fw_printenv` must print the U-Boot variables without errors. If it errors, STOP.
+
+**That instruction does not work from 19.07 or 21.02.** Checked in the OpenWrt source: the factory image starts with the FIT magic `d00dfeed`,
+and `/lib/upgrade/linksys.sh` only learned to write that format in 22.03. On 19.07.4 the command writes **nothing**, but it has already
+switched the boot slot, so the unit reboots into whatever is in the other slot (old OpenWrt or Linksys stock) and looks "flashed" when it is not.
+So a 19.07 unit goes through OpenWrt 22.03.7 first (the last release with the old kernel size that can write a factory image).
+Do this on ONE unit first **[the whole of 3b is unverified on a real unit; it follows from reading the source of 19.07.4, 22.03.7 and 25.12.7]**.
+
+**Which case am I?** On the running node: `grep -c d00dfeed /lib/upgrade/linksys.sh`. `0` = do step A, then step B. `1` or more = step B only.
+
+**Step A (19.07/21.02 only): go to stock OpenWrt 22.03.7.**
+1. `cat /tmp/sysinfo/board_name` must print exactly `linksys,ea8300`.
+2. On the build machine, download and check the official image:
+   ```bash
+   wget https://downloads.openwrt.org/releases/22.03.7/targets/ipq40xx/generic/openwrt-22.03.7-ipq40xx-generic-linksys_ea8300-squashfs-sysupgrade.bin
+   sha256sum openwrt-22.03.7-ipq40xx-generic-linksys_ea8300-squashfs-sysupgrade.bin
+   # must print a0f726a69c43627df0b416d58cd9cc8fa71661691187ea4d7e0f11574be3fe82
+   ```
+3. `scp -O` it to the node's `/tmp`, then `sysupgrade -T -n /tmp/<file>` (silence = accepted, no `-F` here), then `sysupgrade -n -v /tmp/<file>`.
+4. It comes back as **stock OpenWrt, not haasmesh**: address `192.168.1.1`, DHCP on, Wi-Fi off, no root password.
+   Plug the laptop into a LAN socket and take an address by DHCP (`nmcli connection down haasbench`, or set `192.168.1.100/24`),
+   then `ssh-keygen -R 192.168.1.1; ssh root@192.168.1.1`. Confirm: `grep DISTRIB_RELEASE /etc/openwrt_release` prints 22.03.7, and the "which case" check now prints `1`.
+
+**Step B (on 22.03 or later): kernsize, then the haasmesh factory image.**
+1. `cat /tmp/sysinfo/board_name` must print exactly `linksys,ea8300`.
+2. `fw_printenv kernsize` must print the variable without errors (`uboot-envtools` is part of the stock 22.03.7 image). If it errors, STOP.
 3. `fw_setenv kernsize 500000`, then confirm `fw_printenv kernsize` prints `kernsize=500000`. If either step fails, STOP and do not flash.
-4. Copy the **factory** image `openwrt-ipq40xx-generic-linksys_ea8300-squashfs-factory.bin` (about 16 MB) to `/tmp` with `scp -O`. Do **not** use the `...-sysupgrade.bin` file for this first migration.
-5. `sysupgrade -n -F -v /tmp/openwrt-ipq40xx-generic-linksys_ea8300-squashfs-factory.bin`. The force flag is what the image's own message requires.
-6. Wait several minutes. If it does not come back, do not keep power-cycling blindly: tell me what the LEDs do. Linksys units normally fall back to the other firmware slot after failed boots,
-   but I have not verified that for this model.
-After this one migration the unit is on layout 2.0, and later 25.12 updates use the normal sysupgrade image (`script/updatefirmware.sh`) with no force.
+4. Copy the **factory** image `openwrt-*-linksys_ea8300-squashfs-factory.bin` (about 16 MB) to `/tmp` with `scp -O`. Do **not** use the `...-sysupgrade.bin` file here.
+5. `sysupgrade -n -F -v /tmp/<the factory image>`. The force flag is what the image's own message requires.
+   The log must contain `writing "..." factory image to "kernel"` (or `"alt_kernel"`). If that line is missing, nothing was written: stop and tell me.
+6. Wait several minutes. It comes back as a fresh haasmesh node at `192.168.2.19` (switch the laptop back: `nmcli connection up haasbench`).
+   If it does not come back, do not keep power-cycling blindly: tell me what the LEDs do. Linksys units normally fall back to the other firmware slot after three failed boots, but I have not verified that for this model.
+
+After this the unit is on layout 2.0, and later 25.12 updates use the normal sysupgrade image (`script/updatefirmware.sh`) with no force.
 - Port mapping is **[unverified]**: I set `lan1`, `lan2` = backhaul and `lan3`, `lan4` = clients. After the first boot, plug a cable
   into one socket at a time and run `ip -br link`; see which `lanN` shows `UP`. If it is backwards, swap the names in
   `etc/config/network_ea8300` and rebuild.
@@ -125,6 +150,7 @@ ip -br link                                                                # por
 batctl if                                                                  # lists mesh0 plus the backhaul ports
 batctl o | head                                                            # originators = other nodes visible
 uci show network | grep -E "bat_eth|macaddr"                               # backhaul MACs start with 00:
+cat /etc/haasmesh/version                                                  # the 12-digit HAASMESH_VERSION you built with
 iwinfo | grep -E "ESSID|Mode"                                              # mesh0 and the AP up
 ```
 Pass: model matches, mesh0 up, `batctl o` shows at least one other node, backhaul ports in `batctl if`.
@@ -143,5 +169,7 @@ Pass: model matches, mesh0 up, `batctl o` shows at least one other node, backhau
 
 ## 7. After the migration
 Publish signed firmware (README, "Signing firmware" and "Publishing a firmware release") so later updates run from the monitor tab.
-Release images come from `setupnodebuild.sh --publish` builds (placeholders kept), never from the local images you flashed by hand.
+Release images come from `setupnodebuild.sh --publish` builds made with `make EXTRA_IMAGE_NAME=release` (placeholders kept, radios off by default), never from the local images you flashed by hand.
 Updates keep each node's own config; a node that is on a build older than the versioned releases is treated as version 0 and upgrades once.
+Test the first release on ONE non-hub node (`script/updatefirmware.sh` on that node) before using the monitor-tab button, which updates every node at once.
+After it reboots, `cat /etc/haasmesh/version` must print the new release version; running the updater again must answer "No new firmware".

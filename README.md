@@ -52,6 +52,7 @@ ls bin/targets/*/*/*sysupgrade* bin/targets/*/*/*factory*   # the EA8300 first m
 There are two kinds of image:
 - **Local image** (the default): your real Wi-Fi keys are baked in. Use it for the first flash of a node. **Never upload it anywhere.** Anyone who gets the file can read the keys out of it.
 - **Release image** (`setupnodebuild.sh --publish <device>`): the key placeholders stay unfilled, so it is safe to publish. Nodes only ever install it with their own config kept (see "Updating nodes").
+  Its built-in defaults have every radio switched off, because the placeholders are publicly known. So a factory reset of a node that runs a release image leaves Wi-Fi off; re-flash a local image by wire to recover.
 `setupnodebuild.sh` builds the `files/` overlay (placeholders replaced by your secrets), assembles `.config` from
 `etc/config/diffconfig_common` + `diffconfig_<device>`, runs `make defconfig`, and stops with an error if OpenWrt dropped any requested option.
 If `make` reports the CF-EW72 image is too big, see the comment in `etc/config/diffconfig_ew72`.
@@ -66,8 +67,9 @@ Luma (ipq40xx): the image moves the switch from swconfig to DSA (`compat_version
 predates that, `sysupgrade -n` is required, and firmware too old to know about compat versions needs `-F -n` once (checks listed in RUNBOOK.md).
 
 EA8300: a different and more serious case. The image declares `compat_version 2.0` because the kernel partition must grow: first `fw_setenv kernsize 500000` on the running node,
-then install the **factory** image with `sysupgrade -n -F`. Do not use the sysupgrade image for that first migration. Full steps and stop conditions are in RUNBOOK.md section 3b.
-Later 25.12 to 25.12 updates need neither.
+then install the **factory** image with `sysupgrade -n -F`. Do not use the sysupgrade image for that first migration.
+A node on 19.07 or 21.02 cannot write a factory image at all (its upgrade code predates that format and silently writes nothing), so it must be moved to stock OpenWrt 22.03.7 first.
+Full steps and stop conditions are in RUNBOOK.md section 3b. Later 25.12 to 25.12 updates need none of this.
 
 A freshly flashed node serves no DHCP until `lookforparent.sh` finds out whether it is the hub (the build writes `dhcp.lan.ignore=1` into the image only; it is not in `etc/`, so script updates never touch it).
 
@@ -77,6 +79,7 @@ Updating nodes (firmware and scripts)
 # Scripts: "Update these scripts from github" pulls HAASMESH_REPO (default usulrasolas/haasmesh).
 # Firmware: nodes download a signed release from GitHub, verify it, dry-run sysupgrade -T, then flash with their config kept.
 #           Release versions are 12-digit timestamps; an equal or older release is ignored (FORCE=1 overrides).
+#           The installed version is /etc/haasmesh/version (outside /etc/config on purpose, so each update replaces it).
 </pre>
 
 Signing firmware (one time, on your build host; needs usign: build it from https://github.com/openwrt/usign or use staging_dir/host/bin/usign)
@@ -88,12 +91,13 @@ Images only trust the key that was in the repo when they were built. A node that
 
 Publishing a firmware release. Build each device with `--publish` and the SAME `HAASMESH_VERSION`, and pass only those fresh images:
 <pre>
-haasmesh/script/setupnodebuild.sh --publish rt3200 && make -j$(nproc)    # repeat for luma, ea8300, ew72
-haasmesh/script/signrelease.sh firmware.sec haasmesh-version.txt <the four fresh *-squashfs-sysupgrade.* files>
+haasmesh/script/setupnodebuild.sh --publish rt3200 && make -j$(nproc) EXTRA_IMAGE_NAME=release    # repeat for luma, ea8300, ew72
+haasmesh/script/signrelease.sh firmware.sec haasmesh-version.txt <the four fresh *-release-*-squashfs-sysupgrade.* files>
 gh release create firmware --repo usulrasolas/haasmesh --notes "firmware" 2>/dev/null   # first time only
 gh release upload firmware release/* --clobber --repo usulrasolas/haasmesh
 </pre>
-`signrelease.sh` refuses duplicate boards (stale images), unsafe file names, a version that is not 12 digits, a placeholder public key, and a secret key that does not match the committed public key.
+`EXTRA_IMAGE_NAME=release` puts `-release-` into the image file names. Local and release images otherwise have identical names, and `signrelease.sh` refuses any file without that mark, so a local image (Wi-Fi keys inside) cannot be packaged by mistake.
+`signrelease.sh` also refuses duplicate boards (stale images), unsafe file names, a version that is not 12 digits, a placeholder public key, and a secret key that does not match the committed public key.
 Then use "Update the firmware from GitHub release" in the monitor tab, or run script/updatefirmware.sh on a node. It always keeps the node's config.
 The image for each node is chosen from its board name, so no per-device table needs editing when adding a device.
 `usign`, `wget-ssl` and `ca-bundle` are already in diffconfig_common.

@@ -8,8 +8,12 @@ echo "<pre>"
 echo
 
 extra=$(echo "$QUERY_STRING" | sed -n 's/^.*extra=\([^&]*\).*$/\1/p' | sed "s/%20/ /g")
-echo "extra is $extra "
 newhaasnodeip=$(echo "$QUERY_STRING" | sed -n 's/^.*newhaasnodeip=\([^&]*\).*$/\1/p' | sed "s/%20/ /g")
+# this CGI needs no login, so accept nothing but a mesh node address
+case "$newhaasnodeip" in
+  192.168.2.[0-9]|192.168.2.[0-9][0-9]|192.168.2.[0-9][0-9][0-9]) ;;
+  *) echo "bad newhaasnodeip"; echo "</pre>"; exit 0;;
+esac
 echo "newhaasnodeip is $newhaasnodeip "
 echo
 

@@ -4,13 +4,15 @@
 #   cd openwrt
 #   export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)      # ONE value for every device of a release
 #   haasmesh/script/setupnodebuild.sh [--publish] <rt3200|luma|ea8300|ew72>
-#   make -j$(nproc)
+#   make -j$(nproc)                               # with --publish: make -j$(nproc) EXTRA_IMAGE_NAME=release
 #
 # Two kinds of image:
 #   (default)   LOCAL image: your real Wi-Fi secrets are baked in. Use it for the first flash
 #               (sysupgrade -n). NEVER upload it anywhere: anyone who gets the file can read the keys.
-#   --publish   RELEASE image: the secret placeholders stay unfilled. Only for self-updates
-#               (script/updatefirmware.sh keeps the node's own config). Safe to upload.
+#   --publish   RELEASE image: the secret placeholders stay unfilled and every radio is disabled
+#               in the built-in defaults. Only for self-updates (script/updatefirmware.sh keeps the
+#               node's own config). Safe to upload. A factory reset of a node running it leaves
+#               Wi-Fi off: re-flash a LOCAL image by wire to bring it back.
 #
 # Secrets (never in git) come from a file OUTSIDE this repo, default ~/.haasmesh-secrets,
 # or the path in $HAASMESH_SECRETS. It is a shell fragment with two lines:
@@ -72,6 +74,14 @@ if [ $publish -eq 0 ]; then
   if grep -q '__[A-Z_]*_KEY__' files/etc/config/wireless; then die "unreplaced secret placeholder left in wireless config"; fi
 else
   grep -q '__MESH_KEY__' files/etc/config/wireless || die "publish build is missing its placeholders (would a real key be inside?)"
+  # The placeholders are valid 8+ character passphrases that anyone can read in this repo. An update keeps
+  # the node's own wireless config, so this file is only ever used after a factory reset. Ship it with every
+  # radio off, so a reset node does not open an access point with a publicly known key.
+  awk '{ print } /^config wifi-device/ { print "\toption disabled\t\0471\047" }' files/etc/config/wireless > files/etc/config/wireless.new \
+    && mv files/etc/config/wireless.new files/etc/config/wireless
+  nradio=$(grep -c '^config wifi-device' files/etc/config/wireless)
+  noff=$(grep -c "option disabled.*1" files/etc/config/wireless)
+  [ "$nradio" -ge 1 ] && [ "$nradio" -eq "$noff" ] || die "could not disable every radio in the publish build ($noff of $nradio)"
 fi
 
 # a freshly flashed node must not hand out DHCP leases until lookforparent.sh knows it is the hub
@@ -94,7 +104,10 @@ cp -r $H/node_modules files/www/
 cp $H/dotbottom.html $H/dottop.html files/www/
 cp $H/index.html files/www/
 mkdir -p files/lib/upgrade/keep.d; cp $H/keep.d/ssh files/lib/upgrade/keep.d/
-echo "$HAASMESH_VERSION" > files/etc/config/sysupgrade.version.txt   # compared by script/updatefirmware.sh
+# The version file must NOT be under /etc/config: sysupgrade keeps that directory, so the old
+# version would survive every update and the node would re-flash the same release forever.
+mkdir -p files/etc/haasmesh
+echo "$HAASMESH_VERSION" > files/etc/haasmesh/version                # compared by script/updatefirmware.sh
 echo "$HAASMESH_VERSION" > haasmesh-version.txt                      # feed this file to script/signrelease.sh
 
 if grep -q CHANGE_ME files/etc/haasmesh/firmware.pub 2>/dev/null; then
@@ -118,5 +131,6 @@ case " $COMMON_DEVICES " in
     ;;
   *) echo "Note: '$dev' has no managed diffconfig; select its target/packages yourself (menuconfig) or append $H/etc/config/diffconfig_$dev." ;;
 esac
-if [ $publish -eq 1 ]; then echo "RELEASE image ($HAASMESH_VERSION): placeholders kept, safe to publish; flash only with config kept."
+if [ $publish -eq 1 ]; then echo "RELEASE image ($HAASMESH_VERSION): placeholders kept, radios off by default, safe to publish; flash only with config kept."
+  echo "Build it with:  make -j\$(nproc) EXTRA_IMAGE_NAME=release   (signrelease.sh only accepts files named ...-release-...)"
 else echo "LOCAL image ($HAASMESH_VERSION): secrets are baked in. Do NOT upload this image."; fi

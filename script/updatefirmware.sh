@@ -17,7 +17,8 @@ REPO=${HAASMESH_FW_REPO:-usulrasolas/haasmesh}
 TAG=${HAASMESH_FW_TAG:-firmware}
 BASE=${HAASMESH_FW_BASE:-https://github.com/$REPO/releases/download/$TAG}
 PUBKEY=${HAASMESH_FW_PUBKEY:-/etc/haasmesh/firmware.pub}
-VERFILE=${HAASMESH_FW_VERFILE:-/etc/config/sysupgrade.version.txt}
+# Lives outside /etc/config on purpose: sysupgrade keeps /etc/config, this file must come from the new image.
+VERFILE=${HAASMESH_FW_VERFILE:-/etc/haasmesh/version}
 BOARDFILE=${HAASMESH_FW_BOARDFILE:-/tmp/sysinfo/board_name}
 W=${HAASMESH_FW_WORKDIR:-/tmp/fwupdate}
 LOCK=${HAASMESH_FW_LOCK:-/tmp/updatefirmware.lock}

@@ -46,7 +46,7 @@ for n in $allnodes; do
 done
 echo "</table>"
 echo -n "Status as of `date`, script code version 1.01, firmware built on "
-cat /etc/config/sysupgrade.version.txt
+cat /etc/haasmesh/version 2>/dev/null || echo unknown
 
 if [ $allgood -eq 0 ]; then echo "<br>Click on a red mesh or ping dot to remove the node from the list."; fi
 

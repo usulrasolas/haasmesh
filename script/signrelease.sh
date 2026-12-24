@@ -2,8 +2,9 @@
 # Build-host helper (not run on nodes). Packages RELEASE images for publishing.
 # Usage: signrelease.sh <usign-secret-key> <version-file> <image>...
 #   version-file = haasmesh-version.txt written by setupnodebuild.sh (same for every device)
-#   images       = sysupgrade images built with "setupnodebuild.sh --publish" ONLY
-#                  (local images contain your Wi-Fi keys and must never be uploaded)
+#   images       = sysupgrade images built with "setupnodebuild.sh --publish" and
+#                  "make EXTRA_IMAGE_NAME=release" ONLY (the name must contain -release-;
+#                  local images contain your Wi-Fi keys and must never be uploaded)
 # Writes ./release/{images,version.txt,sha256sums,sha256sums.sig}; refuses if ./release exists.
 set -e
 die() { echo "signrelease: $*" >&2; exit 1; }
@@ -25,6 +26,9 @@ for f in "$@"; do
   b=$(basename "$f")
   case "$b" in *[!A-Za-z0-9._+-]*) die "unsafe file name: $b";; esac
   case "$b" in *-squashfs-sysupgrade.*) ;; *) die "not a sysupgrade image: $b";; esac
+  # local images (Wi-Fi keys inside) and release images are otherwise named the same; release builds
+  # are made with "make EXTRA_IMAGE_NAME=release", which puts -release- into the file name
+  case "$b" in *-release-*) ;; *) die "$b is not marked as a release build: rebuild with setupnodebuild.sh --publish and 'make EXTRA_IMAGE_NAME=release'";; esac
   tag=$(echo "$b" | sed -n 's/^.*-\([a-z0-9]*_[a-z0-9_.-]*\)-squashfs-sysupgrade\..*$/\1/p')
   [ -n "$tag" ] || die "cannot work out the board name of $b"
   case " $seen " in *" $tag "*) die "two images for board '$tag' (stale build in the list?)";; esac

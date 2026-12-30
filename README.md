@@ -44,8 +44,8 @@ as its base later, and an update keeps each unit's own radio role.
 
 The R4S is always the hub (`192.168.2.1`: gateway, firewall, DHCP). One cable from its LAN socket to a managed switch carries the LAN (VLAN 10) and the
 backhaul (VLAN 20) apart from each other; a laptop cabled straight to that socket reaches it at `192.168.3.1`. The switch setup, the port map and the
-wiring rules are in RUNBOOK.md section 1b. Once the R4S is the hub, leave the `wan` socket of every other node empty: a fresh node that finds no hub but
-has a WAN address makes itself a second hub.
+wiring rules are in RUNBOOK.md section 1b. Leave the `wan` socket of every other node empty: the R4S is the only gateway and the only hub, and a node never makes itself one.
+A fresh node waits at `192.168.2.19` until the hub answers and a node number (`.2` to `.17`) is free; `script/removenode.sh <N>` on the hub frees one.
 
 One time: put your Wi-Fi secrets in a file OUTSIDE this repo (never commit it):
 <pre>
@@ -56,7 +56,7 @@ The committed `wireless_*` files only contain the placeholders `__MESH_KEY__` an
 
 Optional presets, in the same file, make a flashed node need nothing typed on it (local images only; `--publish` images carry none of this):
 <pre>
-ROOT_PW='root password, 8 or more characters'      # stored in the image as a hash; set on first boot if root has no password yet
+ROOT_PW='root password, 8 or more characters'      # REQUIRED for local images (stored as a hash). Without it any device on the LAN is root; HAASMESH_ALLOW_NO_ROOT_PW=1 overrides
 SSH_PUBKEY='ssh-ed25519 AAAA... you@laptop'          # your own PUBLIC key, authorised on every node
 AP_SSID='your Wi-Fi name'                            # used by a node once it has joined (otherwise HaasMeshWifi)
 TIMEZONE='America/Chicago'                           # a zone name from /usr/share/zoneinfo
@@ -97,7 +97,7 @@ Two builds for the same board (`rt3200` and `rt3200mesh`, `luma` and `lumamesh`)
 If `make` reports the CF-EW72 image is too big, see the comment in `etc/config/diffconfig_ew72`.
 
 NanoPi R4S: its image is `bin/targets/rockchip/armv8/*-friendlyarm_nanopi-r4s-squashfs-sysupgrade.img.gz`, written to an SD card (RUNBOOK.md section 3e), not installed
-with `sysupgrade`. It builds without a secrets file (no radio, so no Wi-Fi keys), but a local R4S image holds the mesh-management private key described above: never upload it. OpenWrt's bootloader for this board only starts the 4 GB (LPDDR4) model, so
+with `sysupgrade`. It needs no Wi-Fi keys (no radio), only `ROOT_PW` in the secrets file. A local R4S image holds the mesh-management private key described above: never upload it. OpenWrt's bootloader for this board only starts the 4 GB (LPDDR4) model, so
 `setupnodebuild.sh r4s` copies `buildpatch/r4s/` into the tree: a bootloader patch for the 1 GB (DDR3) model. An image built that way starts **only** the 1 GB model,
 and it has to be built from source (the official ImageBuilder ships the unpatched bootloader). The patch stays in the tree afterwards; it only affects R4S images.
 
@@ -115,7 +115,7 @@ then install the **factory** image with `sysupgrade -n -F`. Do not use the sysup
 A node on 19.07 or 21.02 cannot write a factory image at all (its upgrade code predates that format and silently writes nothing), so it must be moved to stock OpenWrt 22.03.7 first.
 Full steps and stop conditions are in RUNBOOK.md section 3b. Later 25.12 to 25.12 updates need none of this.
 
-A freshly flashed node (other than the R4S, which is the hub from its first boot) serves no DHCP until `lookforparent.sh` finds out whether it is the hub (the build writes `dhcp.lan.ignore=1` into the image only; it is not in `etc/`, so script updates never touch it).
+A freshly flashed node (other than the R4S, which is the hub from its first boot) never serves DHCP: only the R4S does (the build writes `dhcp.lan.ignore=1` into the image only; it is not in `etc/`, so script updates never touch it).
 
 Updating nodes (firmware and scripts)
 <pre>
@@ -136,11 +136,11 @@ Images only trust the key that was in the repo when they were built. A node that
 Publishing a firmware release. Build each device with `--publish` and the SAME `HAASMESH_VERSION`, and pass only those fresh images:
 <pre>
 haasmesh/script/setupnodebuild.sh --publish rt3200 && make -j$(nproc) EXTRA_IMAGE_NAME=release    # repeat for luma, ea8300, ew72, r4s
-haasmesh/script/signrelease.sh firmware.sec haasmesh-version.txt <the five fresh *-release-*-squashfs-sysupgrade.* files>
+haasmesh/script/signrelease.sh firmware.sec haasmesh-version.txt <the five fresh *-release-*-squashfs-sysupgrade.* files, one per board>
 gh release create firmware --repo usulrasolas/haasmesh --notes "firmware" 2>/dev/null   # first time only
 gh release upload firmware release/* --clobber --repo usulrasolas/haasmesh
 </pre>
-`EXTRA_IMAGE_NAME=release` puts `-release-` into the image file names. Local and release images otherwise have identical names, and `signrelease.sh` refuses any file without that mark, so a local image (Wi-Fi keys inside) cannot be packaged by mistake.
+`EXTRA_IMAGE_NAME=release` puts `-release-` into the image file names, and `signrelease.sh` refuses any file without that mark. A local build (keys inside) additionally carries `local-keys-inside` in every image file name, set by `setupnodebuild.sh` in the build configuration, and `signrelease.sh` refuses that mark whatever else the name says. `setupnodebuild.sh` takes `--publish` only in front of the build name; anything else stops with a usage message.
 `signrelease.sh` also refuses duplicate boards (stale images), unsafe file names, a version that is not 12 digits, a placeholder public key, and a secret key that does not match the committed public key.
 Then use "Update the firmware from GitHub release" in the monitor tab, or run script/updatefirmware.sh on a node. It always keeps the node's config.
 The image for each node is chosen from its board name, so no per-device table needs editing when adding a device.

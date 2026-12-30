@@ -1,3 +1,6 @@
+# Turns THIS node back into a fresh node at 192.168.2.19 (it then looks for the hub again).
+# Never on the hub: it is the gateway and must stay at 192.168.2.1.
+if [ "$(sh "$(dirname "$0")/myip.sh")" = "192.168.2.1" ]; then echo "this is the hub (192.168.2.1): not changing its address"; exit 1; fi
 echo "going static 19"
 uci set network.lan.proto='static'
 uci set network.lan.ipaddr='192.168.2.19'

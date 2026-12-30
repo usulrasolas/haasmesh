@@ -1,14 +1,14 @@
 # setupnodebuild.sh: device classes, overlays, build patches, LuCI pin
 . "$(dirname "$0")/lib.sh"
 mkstub "$TMP/bin" make 'exit 0'          # "make defconfig" keeps .config as written
-export HAASMESH_VERSION=202612300000
+export HAASMESH_VERSION=202612300000 HAASMESH_ALLOW_NO_ROOT_PW=1
 NOSEC="$TMP/home-empty"; SEC="$TMP/home"; mkdir -p "$NOSEC" "$SEC"
 printf "MESH_KEY='test-mesh-key-1'\nAP_KEY='test-ap-key-12'\n" > "$SEC/.haasmesh-secrets"
 run() { home=$1; t=$2; shift 2; (cd "$t" && HOME="$home" sh haasmesh/script/setupnodebuild.sh "$@" >"$t/out.log" 2>&1); }
 
 mark() { mkdir -p "$1/haasmesh/device/r4s/etc"; echo x > "$1/haasmesh/device/r4s/etc/overlay-marker"; }
 t=$(fake_tree); mark "$t"
-check  "r4s local build needs no secrets file" run "$NOSEC" "$t" r4s
+check  "r4s local build needs no Wi-Fi keys (root-password rule switched off here; see test_buildguards.sh)" run "$NOSEC" "$t" r4s
 refute "r4s gets no wireless config" test -e "$t/files/etc/config/wireless"
 refute "r4s dhcp is not ignored (it is the hub)" grep -q "option ignore" "$t/files/etc/config/dhcp"
 check  "r4s device overlay is copied into files/" test -f "$t/files/etc/overlay-marker"

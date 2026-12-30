@@ -3,6 +3,7 @@
 . "$(dirname "$0")/lib.sh"
 mkstub "$TMP/bin" make 'exit 0'
 export HAASMESH_VERSION=202612300000 HAASMESH_SKIP_LUCI_PIN=1
+export HAASMESH_ALLOW_NO_ROOT_PW=1   # most cases here are about other presets; the requirement itself is tested in test_buildguards.sh
 H="$TMP/home"; mkdir -p "$H"
 PUB="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeFakeFakeFakeFakeFakeFakeFakeFakeFakeFake owner@laptop"
 secrets() { { printf "MESH_KEY='test-mesh-key-1'\nAP_KEY='test-ap-key-12'\n"; printf '%s\n' "$@"; } > "$H/.haasmesh-secrets"; }
@@ -110,6 +111,7 @@ for r in 0/1-0/2 0/3-0/16; do check "ports $r get the large frame size" inblock 
 for r in 0/1-0/2 0/3-0/16 0/17-0/48 0/49-0/52; do check "ports $r have ingress filtering on" inblock $r "vlan ingressfilter"; done
 for r in 0/1-0/2 0/3-0/16 0/17-0/48; do check "ports $r have PoE off" inblock $r "poe opmode shutdown"; done
 check  "the unused SFP ports accept no tagged frames" inblock 0/49-0/52 "vlan acceptframe admituntaggedonly"
+check  "the spare backhaul ports are switched off (an open port is a way into the mesh)" inblock 0/14-0/16 "shutdown"
 check  "PoE is switched on for exactly one port" test "$(grep -c '^poe opmode auto$' "$C")" = 1
 refute "passive 24 V PoE is never configured" grep -qi "^poe opmode passive24v" "$C"
 check  "paging is switched off before anything prints" sh -c "test \"\$(grep -v '^!' '$C' | head -n 1)\" = 'terminal length 0'"

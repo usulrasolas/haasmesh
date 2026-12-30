@@ -8,7 +8,7 @@ from the OpenWrt source. Nothing in it has been seen on your hardware yet; secti
 |---|---|
 | Subnet | `192.168.2.0/24`, one flat network for wired and Wi-Fi clients |
 | Gateway, DNS, DHCP | NanoPi R4S at `192.168.2.1` |
-| Node addresses | `192.168.2.2` to `.17`: a joining node takes the lowest address not yet in the hub's node list (16 nodes at most) |
+| Node addresses | `192.168.2.2` to `.17`: a joining node takes the lowest address not yet in the hub's node list (16 nodes at most). With none free, or no list from the hub, it waits at `.19`; it never takes a client-pool address and never becomes a hub. `removenode.sh <N>` on the hub frees a number. The list survives hub firmware updates. |
 | Fresh node, before joining | `192.168.2.19` |
 | DHCP pool for clients | `192.168.2.20` to `.249` (230 addresses), 12 hour leases |
 | Switch management | EdgeSwitch `.250`, TL-SG1024DE `.251` |
@@ -21,15 +21,16 @@ multicast optimisation on, fragmentation on, aggregation on, bonding off, gatewa
 Backhaul MTU: 1560 on Ethernet, 2304 on the Wi-Fi mesh interface, so a full 1500-byte client packet never has to be split.
 
 ## 2. Radio plan
-Each device has a radio role, so the mesh link and the 5 GHz clients do not share one channel except on one unit.
+Each device has a radio role, so the mesh link and the 5 GHz clients share a channel only on the units flashed with a mesh variant (`rt3200mesh`, `lumamesh`): the server/mud-room RT3200, the washroom unit and the master-bedroom Luma.
 
 | Device | 5 GHz | 2.4 GHz |
 |---|---|---|
 | CF-EW72 x3 | **Mesh link only**, channel 149, 40 MHz. No 5 GHz clients. | Clients, 20 MHz |
 | EA8300 x2 | Upper radio: **mesh link only**, channel 149, 40 MHz. Lower radio: clients, channel 36, 80 MHz. | Clients, 20 MHz |
-| RT3200 x2 (`rt3200`), cabled Lumas x2 or 3 (`luma`) | **Clients only**, 40 MHz, channel 36, 44 or 157. No Wi-Fi mesh. | Clients, 20 MHz |
+| The other RT3200s (`rt3200`) and cabled Lumas (`luma`) | **Clients only**, 40 MHz, channel 36, 44 or 157. No Wi-Fi mesh. | Clients, 20 MHz |
 | Luma in the master bedroom, no cable (`lumamesh`) | Mesh link + clients on channel 149, 40 MHz. The mesh is its only link. | Clients, 20 MHz |
 | RT3200 in the server/mud room (`rt3200mesh`) | Mesh link + clients on channel 149, 40 MHz | Clients, 20 MHz |
+| Washroom unit at the core of the house, cabled (`rt3200mesh` or `lumamesh`, by its model) | Mesh link + clients on channel 149, 40 MHz. The indoor mesh radio closest to the master bedroom. | Clients, 20 MHz |
 | R4S | no radio | no radio |
 
 | Channel | Frequencies | Used for |
@@ -46,11 +47,11 @@ units use U-NII-3 only on 5 GHz. Country is set to US on every radio. Transmit p
 
 Channel assignment: when a node joins and takes its number N (`192.168.2.N`), it sets 2.4 GHz to 1, 6 or 11 and, on `rt3200` and `luma` units, the
 5 GHz client channel to 36, 44 or 157, for N mod 3 = 0, 1, 2. `script/setchannels.sh` changes it by hand. There are three clean 40 MHz client channels
-for four or five cabled house units, so some share one; put units that share on different floors or ends of the house. The same holds for the three 2.4 GHz channels.
+for the cabled client-only house units, so with more than three some share one; put units that share on different floors or ends of the house. The same holds for the three 2.4 GHz channels.
 
 What this costs: a wired house node whose cable fails is offline (no Wi-Fi fallback) unless it is the server/mud-room unit; the master-bedroom Luma
-depends on reaching the house CF-EW72 or the server/mud-room RT3200 by radio, and its clients share channel 149 with the mesh; the CF-EW72s serve
-clients on 2.4 GHz only; the outbuildings reach the house through the house CF-EW72 and the server/mud-room RT3200, so if both are down they lose it.
+depends on reaching a mesh radio (the washroom unit indoors, or the barn and garage/shed CF-EW72s through its window, or the house CF-EW72), and its clients share channel 149 with the mesh, as do those of the washroom and server/mud-room units; the CF-EW72s serve
+clients on 2.4 GHz only; the outbuildings reach the house through the house CF-EW72, the server/mud-room RT3200 and the washroom unit (all three cabled to the switch), so only if all are down do they lose it.
 The mesh links are 40 MHz wide: the CF-EW72's Ethernet side is 100 Mbit/s, so little is lost, and the narrower channel carries further.
 
 **Client Wi-Fi (all access points, all bands):** one name on every access point (your `AP_SSID` preset, else `HaasMeshWifi`; `HaasMeshNewNode` until a
@@ -77,7 +78,7 @@ is off (`mesh_fwding 0`) because batman-adv does the routing. Peers weaker than 
 | Addresses | `192.168.2.1/24` on `br-lan`; `192.168.3.1/24` on untagged `eth1`; WAN from the modem |
 | MAC addresses | Derived from the SD card's ID by OpenWrt, written into the config on first boot so they never change (WAN, LAN socket, both VLANs and the `br-lan` bridge); backhaul uses `00:` + the last five octets of the LAN MAC. A new SD card therefore means new MAC addresses. `bat0` gets a random address on every boot, as on every node. |
 | Role | Always the hub: hostname `MaxwellMesh_1`, DHCP server on, alfred master. It never searches for a parent. |
-| Firewall | OpenWrt defaults. To the R4S itself from the internet: everything refused except ping, DHCP renewals and IPv6 housekeeping (DHCPv6, MLD, ICMPv6). Through it to the LAN: nothing over IPv4 except IPsec (ESP and UDP 500), which OpenWrt forwards by default; over IPv6, ICMPv6 such as ping reaches LAN devices once the modem delegates a prefix. LAN to internet is allowed with NAT. Extra zone `service`: a laptop on `192.168.3.x` can reach the R4S itself and nothing behind it. No port forwards. |
+| Firewall | OpenWrt defaults. To the R4S itself from the internet: everything refused except ping, IGMP, DHCP renewals and IPv6 housekeeping (DHCPv6, MLD, ICMPv6). Through it to the LAN: IPsec (ESP and UDP 500), which OpenWrt forwards by default, over IPv4 (nothing reaches a device without a port forward, because of NAT) and over IPv6; over IPv6, ICMPv6 such as ping also reaches LAN devices once the modem delegates a prefix. LAN to internet is allowed with NAT. Extra zone `service`: a laptop on `192.168.3.x` can reach the R4S itself and nothing behind it. No port forwards. |
 | LED | `red:power` is used by "flash LED"; WAN and LAN LEDs show link activity |
 | Factory reset | Returns to what the installed image holds: a complete hub on a local image; on a release image a hub without root password or mesh-management key (runbook 3e) |
 
@@ -91,7 +92,7 @@ is off (`mesh_fwding 0`) because batman-adv does the routing. Peers weaker than 
 | 5 GHz radio, `rt3200mesh` | Wi-Fi 6, HE40, channel 149: mesh link + client access point (shares airtime with the mesh) |
 | `lan1`, `lan2` | Wired clients (in `br-lan`) |
 | `lan3`, `lan4` | batman-adv backhaul, MTU 1560. One of them to an EdgeSwitch backhaul port. |
-| `wan` | Leave empty. With a cable and no hub in reach, the unit would make itself a second hub. |
+| `wan` | Leave empty. The R4S is the only gateway and hub. |
 | Wired speed | 1 Gbit/s |
 
 ### 3.3 Luma WRTQ-329ACN: three or four units, house. Two or three cabled (`luma`), one in the master bedroom without a cable (`lumamesh`).
@@ -137,16 +138,17 @@ is off (`mesh_fwding 0`) because batman-adv does the routing. Peers weaker than 
 |---|---|
 | Client Wi-Fi | WPA2-Personal (AES), 802.11r fast roaming, one passphrase (`AP_KEY`) for the whole mesh |
 | Mesh Wi-Fi | 802.11s with SAE, separate passphrase (`MESH_KEY`), on the CF-EW72s, the EA8300s and the `rt3200mesh` and `lumamesh` units only |
-| Wired backhaul | Not encrypted, not authenticated; isolated by VLAN 20 and by cabling |
+| Wired backhaul | Not encrypted, not authenticated. Kept apart from the LAN by VLAN 20 on the switch, but anything plugged into a backhaul switch port or a node's backhaul socket is inside the mesh: spare backhaul ports 14-16 are switched off, and the rack and the outdoor units' cables need to be physically out of reach of strangers. |
 | Wi-Fi keys in images | In local images only. Release (`--publish`) images hold placeholders and ship with every radio switched off. |
-| Root login | SSH (dropbear, port 22), password and key login both allowed. Password: your `ROOT_PW` preset (stored as a SHA-512 hash), else none until you set one. Keys: your `SSH_PUBKEY` preset and the mesh-management key (local images; kept across updates, gone after a factory reset on a release image). |
-| Hub to nodes | The R4S holds the mesh-management private key and can run commands as root on every node (this is how the monitor tab works). Host keys are not checked on these connections (`StrictHostKeyChecking no`, as in the original project). |
-| Web interface | LuCI over HTTP on port 80, on the LAN only. HTTPS is not set up by this image. Session time-out is raised to 100 hours on the hub and on joined nodes (from the original project). |
-| Open on the LAN without a login | the static pages on port 80 (node list `/allnodes.txt`, mesh map), `/cgi-bin/newhaasnode` (accepts only a `192.168.2.N` address; used by joining nodes), `iperf3` server on port 5201 on every node, alfred (mesh information exchange) |
+| Root login | SSH (dropbear, port 22), password and key login both allowed. Password: your `ROOT_PW` preset (stored as a SHA-512 hash; the build refuses a local image without it unless overridden). The same password on every node. Keys: your `SSH_PUBKEY` preset and the mesh-management key (local images; kept across updates, gone after a factory reset on a release image). |
+| Hub to nodes | The R4S holds the mesh-management private key and can run commands as root on every node (this is how the monitor tab works). The hub learns each node's host key the first time it connects and refuses the node if the key later changes (`StrictHostKeyChecking accept-new`), so a device that merely takes over a node's address is not sent passwords or Wi-Fi keys. `removenode.sh <N>` forgets a key after a re-flash. The first connection to a new node is still taken on trust. |
+| Web interface | LuCI on the LAN only, over HTTPS (port 443, a self-signed certificate per node, so the browser warns once) and still over HTTP (port 80, which joining nodes use to fetch the node list; a password typed there is readable by anyone with the Wi-Fi key). Session time-out is raised to 100 hours on the hub and on joined nodes (from the original project). The page that runs commands answers only a POST carrying the session's token. |
+| Open on the LAN without a login | the static pages on port 80 (node list `/allnodes.txt`, mesh map), `/cgi-bin/newhaasnode` (adds a node address `.2` to `.17` to the hub's list and nothing else; used by joining nodes), `iperf3` server on port 5201 on every node, alfred (mesh information exchange, no password). **Any device on the LAN or Wi-Fi can write to alfred and call the join page.** The scripts therefore accept nothing from them but well-formed node addresses and MAC addresses, and escape what goes into the map page; what such a device can still do is make the monitor tab and the map show false entries, occupy all 16 node numbers so that a new node cannot join until you remove them, add a false node entry that blocks a Wi-Fi or mesh change until you repeat it with `force`, or blank the map with malformed data. |
 | From the internet | Only the R4S faces it; see its firewall row in 3.1. No port forwards, no remote management. |
 | Firmware updates | Signed: nodes verify a usign (Ed25519) signature over the checksum list, then the image checksum, then dry-run it, never install an equal or older release, and only take the image for their own board. **The signing key in the repository is still the placeholder: commit your real public key before building, or nodes cannot update themselves.** |
 | Script updates | Not signed: "Update these scripts from github" runs this repository's `master` as root on every node. Whoever controls the GitHub account controls the mesh. |
 | Installed but not configured | OpenVPN, banIP (both off until you set them up) |
+| Known weaknesses that remain | One Wi-Fi passphrase for everyone, no guest network, and management frame protection off: a guest's phone is on the same network as the nodes' login pages. Script updates are unsigned (row above). Every node has the same root password, and the mesh-management key cannot be replaced by an update, only by re-flashing local images. The old Wi-Fi passphrase is in this repository's public history: never reuse it. |
 | Removed | `luci-app-commands` (unused; had a cross-site flaw fixed after 25.12.7) |
 | Web interface version | LuCI pinned to commit `1d5ca2b3` (security fixes newer than 25.12.7) |
 
@@ -195,7 +197,10 @@ The ImageBuilder images use OpenWrt's released packages, so they show that the p
 | The network files of all five devices and the wireless files of the six radio builds parse with the real `uci` | same |
 | Port names, radio paths and band limits of all devices | OpenWrt device trees |
 | Every device's Ethernet driver accepts MTU 1560 | kernel and OpenWrt driver sources |
-| Signed updates: each board takes only its own image; replay, wrong key, wrong board refused | end-to-end test with real `usign` |
+| Signed updates: each board takes only its own image; a release signed with another key, an image or checksum list changed after signing, an equal or older version and the placeholder key are all refused; the flash keeps the node's settings | end-to-end test with real `usign`; each check was also removed in a copy to confirm the test then fails |
+| Data any LAN device can write (alfred, DHCP host names, the join page) cannot become a command, an ssh option or script in a page | unit tests; the map page is built by the real script from hostile data and loaded in a headless browser |
+| Wi-Fi and mesh changes go to every node or none; a joining node never becomes a hub or takes a client address | unit tests with a stub `ssh` |
+| Build guards: root password required, misplaced `--publish` refused, local images marked in their file names and refused by the signing script, build-host umask not carried into the image | unit tests; file names checked on real builds |
 | Presets: no plain password in an image, nothing in release images, private key never replaced | unit tests |
 | Scripts behave on a node without a radio | unit tests |
 | Map page works with jQuery 3.8.0 | headless browser test |

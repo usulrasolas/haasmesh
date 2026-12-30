@@ -1,37 +1,33 @@
 #!/bin/sh
+# Join page on the hub: a node that has just picked its number tells the hub (script/lookforparent.sh).
+# It needs no login, so it accepts nothing but a node address 192.168.2.2 to 192.168.2.17 and does
+# nothing but add that address to the hub's node list.
 echo "Content-type: text/html"
 echo ""
 echo "NewHaasNode CGI Output"
 echo ""
 echo "<pre>"
-#env
 echo
+W=${HAASMESH_WWW:-/www}
+SC=${HAASMESH_SCRIPTS:-/root/script}
 
-extra=$(echo "$QUERY_STRING" | sed -n 's/^.*extra=\([^&]*\).*$/\1/p' | sed "s/%20/ /g")
-newhaasnodeip=$(echo "$QUERY_STRING" | sed -n 's/^.*newhaasnodeip=\([^&]*\).*$/\1/p' | sed "s/%20/ /g")
-# this CGI needs no login, so accept nothing but a mesh node address
-case "$newhaasnodeip" in
-  192.168.2.[0-9]|192.168.2.[0-9][0-9]|192.168.2.[0-9][0-9][0-9]) ;;
-  *) echo "bad newhaasnodeip"; echo "</pre>"; exit 0;;
-esac
+newhaasnodeip=$(echo "$QUERY_STRING" | sed -n 's/^.*newhaasnodeip=\([^&]*\).*$/\1/p')
+echo "$newhaasnodeip" | grep -qxE '192\.168\.2\.([2-9]|1[0-7])' || { echo "bad newhaasnodeip"; echo "</pre>"; exit 0; }
 echo "newhaasnodeip is $newhaasnodeip "
 echo
 
-#make /www/allnodes.txt
-myip=`/root/script/myip.sh`
-newnode="${newhaasnodeip}"
+myip=`sh "$SC/myip.sh"`
 #the db of nodes is only kept on the hub
 if [ `echo $myip | cut -f 4 -d . ` -eq 1 ]; then
-  touch /www/allnodes.txt
+  touch $W/allnodes.txt
   #if it's not already in there, add the new node to allnodes.txt
-  grep -x $newnode /www/allnodes.txt >/dev/null
-  if [ $? -eq 1 ]; then echo $newnode >> /www/allnodes.txt; fi
-  cat /www/allnodes.txt
+  grep -qx "$newhaasnodeip" $W/allnodes.txt || echo "$newhaasnodeip" >> $W/allnodes.txt
+  cat $W/allnodes.txt
 
-  #flush the arp cache of 192.168.2.19, every 10 seconds, for 2 minutes, since 192.168.2.19 has now become some other IP, and we want to be able to add a new node at 192.168.2.19 and have it connect to us
-  /root/script/arpflush.sh > /www/arpflush.txt &
+  #flush the arp cache of 192.168.2.19 for 2 minutes: that address has now become some other IP, and the next
+  #new node will use it. One flusher at a time, however often this page is called.
+  if [ `ps | grep -c "[a]rpflush.sh"` -eq 0 ]; then sh "$SC/arpflush.sh" > $W/arpflush.txt 2>&1 & fi
 fi
 
 echo "</pre>"
 echo ""
-

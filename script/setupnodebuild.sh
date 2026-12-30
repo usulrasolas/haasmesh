@@ -27,7 +27,7 @@
 # A mesh-management SSH key is created once at ~/.haasmesh-meshkey (or $HAASMESH_MESHKEY): its public
 # half is authorised on every node, its private half goes into the hub image only.
 #
-# Wired hub devices (r4s) have no radio: they need no secrets file, get no wireless config, and
+# Wired hub devices (r4s) have no radio: they need no Wi-Fi keys (only ROOT_PW), get no wireless config, and
 # ship as the hub (192.168.2.1, DHCP on) instead of as a "new node" that looks for a parent.
 # Per-device extras:  haasmesh/device/<dev>/     is copied over files/ (image contents)
 #                     haasmesh/buildpatch/<dev>/ is copied over the OpenWrt tree (source patches)
@@ -39,11 +39,18 @@ WIRED_HUB_DEVICES="r4s"
 LUCI_PIN=${HAASMESH_LUCI_PIN:-1d5ca2b3b30b378cb4147f9c0cb4d827e5bf7473}
 die() { echo "setupnodebuild: $*" >&2; exit 1; }
 
+# Files in the image must not inherit a strict umask from the build shell (secret files are tightened below).
+umask 022
+[ -d "$H/etc/config" ] || die "run from the openwrt directory that contains $H/"
+# Whatever happens next, no overlay from an earlier run may survive: a failed or refused run followed
+# by "make" would otherwise build an image from the previous run's files, keys included.
+rm -rf files
 publish=0
 if [ "$1" = "--publish" ]; then publish=1; shift; fi
+# exactly one build name, and --publish only in front of it: "rt3200 --publish" must not build a local image
+[ $# -eq 1 ] || die "usage: $0 [--publish] <device>   (run from the openwrt directory; --publish goes BEFORE the device)"
 dev=$1
-[ -n "$dev" ] || die "usage: $0 [--publish] <device>   (run from the openwrt directory)"
-[ -d "$H/etc/config" ] || die "run from the openwrt directory that contains $H/"
+case "$dev" in -*) die "usage: $0 [--publish] <device>   (unknown option '$dev')";; esac
 # A build name can be a variant of a device: same hardware, packages and ports, different radio role.
 #   rt3200mesh = the one RT3200 that keeps the Wi-Fi mesh (wireless_rt3200mesh); everything else from rt3200.
 #   lumamesh   = a Luma with no backhaul cable, which can only join over the Wi-Fi mesh; everything else from luma.
@@ -78,17 +85,25 @@ MESH_KEY=; AP_KEY=; ROOT_PW=; SSH_PUBKEY=; AP_SSID=; TIMEZONE=; TZRULE=
 MESHKEY=${HAASMESH_MESHKEY:-$HOME/.haasmesh-meshkey}
 if [ $publish -eq 0 ]; then
   SECRETS=${HAASMESH_SECRETS:-$HOME/.haasmesh-secrets}
-  if [ -r "$SECRETS" ]; then . "$SECRETS"
+  case "$SECRETS" in */*) ;; *) SECRETS="./$SECRETS";; esac
+  if [ -r "$SECRETS" ]; then . "$SECRETS" || die "the secrets file $SECRETS did not load (a line in it failed)"
+  elif [ -n "$HAASMESH_SECRETS" ]; then die "secrets file $SECRETS (from HAASMESH_SECRETS) cannot be read"
   elif [ $wired -eq 0 ]; then die "secrets file $SECRETS not found (see header of this script)"; fi
   if [ $wired -eq 0 ]; then
     for v in MESH_KEY AP_KEY; do
       eval val=\$$v
       [ -n "$val" ] || die "$v is empty in $SECRETS"
       [ "${#val}" -ge 8 ] && [ "${#val}" -le 63 ] || die "$v must be 8-63 characters"
-      case "$val" in *"'"*|*[![:print:]]*) die "$v may only contain printable characters and no quote (')";; esac
+      case "$val" in *"'"*|*[![:print:]]*) die "$v may only contain printable characters and no quote (') (a file saved with Windows line endings also triggers this)";; esac
       case "$val" in *CHANGE_ME*|*__*KEY__*) die "$v still looks like a placeholder";; esac
     done
     export MESH_KEY AP_KEY
+  fi
+  # A node without a root password lets ANY device on the LAN in as root: the web interface accepts any
+  # password and ssh asks for none. So a local image needs ROOT_PW unless you explicitly opt out.
+  if [ -z "$ROOT_PW" ]; then
+    [ -n "$HAASMESH_ALLOW_NO_ROOT_PW" ] || die "ROOT_PW is not set in $SECRETS. Without it every device on the LAN can log in to this node as root. Add ROOT_PW='a long password' (or set HAASMESH_ALLOW_NO_ROOT_PW=1 to build without one)"
+    echo "WARNING: building with NO ROOT PASSWORD: until you set one, any device on the LAN can log in to this node as root." >&2
   fi
   # optional presets
   if [ -n "$ROOT_PW" ]; then
@@ -121,14 +136,15 @@ if [ $publish -eq 0 ]; then
     echo "Created the mesh-management key $MESHKEY (keep it private and back it up; every local image trusts it)."
   elif [ ! -s "$MESHKEY.pub" ]; then
     chmod 600 "$MESHKEY"
-    ssh-keygen -y -f "$MESHKEY" > "$MESHKEY.pub" || die "could not read $MESHKEY to rebuild $MESHKEY.pub"
+    ssh-keygen -y -P "" -f "$MESHKEY" > "$MESHKEY.pub" || die "could not read $MESHKEY to rebuild $MESHKEY.pub"
     echo "Rebuilt $MESHKEY.pub from the existing private key."
   fi
   chmod 600 "$MESHKEY"
+  # the hub uses this key unattended, so it must have no passphrase
+  ssh-keygen -y -P "" -f "$MESHKEY" >/dev/null 2>&1 || die "$MESHKEY is protected by a passphrase (or unreadable); the hub could not use it. Remove the passphrase: ssh-keygen -p -f $MESHKEY"
 fi
 
 # ---- files/ overlay
-rm -rf files
 mkdir -p files/etc
 cp -r $H/etc/* files/etc/
 # only this device's configs belong on the node
@@ -147,6 +163,10 @@ elif [ $publish -eq 0 ]; then
 else
   cp $H/etc/config/wireless_$dev files/etc/config/wireless
   grep -q '__AP_KEY__' files/etc/config/wireless || die "publish build is missing its placeholders (would a real key be inside?)"
+  # every key in a release image must be a placeholder
+  if grep -E "^[[:space:]]*option[[:space:]]+key[[:space:]]" files/etc/config/wireless | grep -qvE "'__(MESH|AP)_KEY__'[[:space:]]*$"; then
+    rm -rf files; die "the wireless config for '$dev' holds a real key; a release image may only hold the placeholders"
+  fi
   # The placeholders are valid 8+ character passphrases that anyone can read in this repo. An update keeps
   # the node's own wireless config, so this file is only ever used after a factory reset. Ship it with every
   # radio off, so a reset node does not open an access point with a publicly known key.
@@ -157,8 +177,8 @@ else
   [ "$nradio" -ge 1 ] && [ "$nradio" -eq "$noff" ] || die "could not disable every radio in the publish build ($noff of $nradio)"
 fi
 
-# a freshly flashed node must not hand out DHCP leases until lookforparent.sh knows it is the hub
-# (stock lan DHCP is on; lookforparent.sh removes 'ignore' on the hub and sets it on nodes).
+# a node must never hand out DHCP leases: only the hub (R4S) does
+# (stock lan DHCP is on; a node keeps 'ignore'; the R4S enables DHCP in its own first-boot script).
 # A wired hub IS the hub from the first boot, so it keeps the stock file; its first-boot script sets the range.
 if [ $wired -eq 0 ]; then
 DHCP_STOCK=package/network/services/dnsmasq/files/dhcp.conf
@@ -221,7 +241,18 @@ fi
 case " $COMMON_DEVICES " in
   *" $dev "*)
     cat $H/etc/config/diffconfig_common $H/etc/config/diffconfig_$base > .config
+    if [ $publish -eq 0 ]; then
+      # Mark LOCAL images in their FILE NAME, from inside the build configuration. signrelease.sh refuses
+      # the mark, so a local image cannot be packaged for publishing even if "make" is given the release name.
+      rev=$(./scripts/getver.sh 2>/dev/null) || rev=""
+      [ -n "$rev" ] || rev=unknown
+      printf 'CONFIG_IMAGEOPT=y\nCONFIG_VERSIONOPT=y\nCONFIG_VERSION_CODE="%s-local-keys-inside"\nCONFIG_VERSION_CODE_FILENAMES=y\n' "$rev" >> .config
+    fi
     make defconfig
+    if [ $publish -eq 0 ]; then
+      grep -q '^CONFIG_VERSION_CODE=".*local-keys-inside"$' .config && grep -qx 'CONFIG_VERSION_CODE_FILENAMES=y' .config \
+        || die "could not mark this local build in its image file names (OpenWrt dropped the option)"
+    fi
     # fail if OpenWrt silently dropped anything we asked for
     for f in common $base; do
       grep -E '^(CONFIG_[A-Za-z0-9_.+-]+=[ym]|# CONFIG_[A-Za-z0-9_.+-]+ is not set)$' $H/etc/config/diffconfig_$f | while read -r line; do

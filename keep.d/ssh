@@ -1,2 +1,4 @@
 /root/.ssh/id_rsa
 /root/.ssh/id_rsa.pub
+/root/.ssh/known_hosts
+/www/allnodes.txt

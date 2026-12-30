@@ -9,6 +9,6 @@ if [ `/root/script/myip.sh | cut -f 4 -d . ` -eq 1 ]; then
  echo
 else
  echo "Just a node, so will do \"${1}\" on only myself"
- ash -c $1
+ ash -c "$1"
  echo
 fi

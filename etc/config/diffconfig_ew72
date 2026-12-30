@@ -1,5 +1,7 @@
-# COMFAST CF-EW72 (16 MB flash: if the build reports the image is too big, drop
-# luci-app-openvpn, openvpn-openssl and luci-app-banip/banip for this device)
+# COMFAST CF-EW72 (16 MB flash, the tightest: the image is about 11.6 MiB of 15.8 MiB today).
+# If a build ever reports the image is too big, the packages to drop (luci-app-openvpn, openvpn-openssl,
+# luci-app-banip, banip) are listed in diffconfig_common, which every device shares; setupnodebuild.sh
+# stops if a requested line is missing, so that needs a per-device exclusion added there first.
 CONFIG_TARGET_ath79=y
 CONFIG_TARGET_ath79_generic=y
 CONFIG_TARGET_ath79_generic_DEVICE_comfast_cf-ew72=y

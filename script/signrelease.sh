@@ -28,6 +28,8 @@ for f in "$@"; do
   case "$b" in *-squashfs-sysupgrade.*) ;; *) die "not a sysupgrade image: $b";; esac
   # local images (Wi-Fi keys inside) and release images are otherwise named the same; release builds
   # are made with "make EXTRA_IMAGE_NAME=release", which puts -release- into the file name
+  # setupnodebuild.sh marks every LOCAL build in its image file names; such an image has keys inside
+  case "$b" in *local-keys-inside*) die "$b is a LOCAL image (Wi-Fi keys, password hash and SSH keys inside): never publish it. Rebuild with setupnodebuild.sh --publish";; esac
   case "$b" in *-release-*) ;; *) die "$b is not marked as a release build: rebuild with setupnodebuild.sh --publish and 'make EXTRA_IMAGE_NAME=release'";; esac
   tag=$(echo "$b" | sed -n 's/^.*-\([a-z0-9]*_[a-z0-9_.-]*\)-squashfs-sysupgrade\..*$/\1/p')
   [ -n "$tag" ] || die "cannot work out the board name of $b"

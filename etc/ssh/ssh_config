@@ -28,7 +28,10 @@
 #   CheckHostIP yes
 #   AddressFamily any
 #   ConnectTimeout 0
-    StrictHostKeyChecking no
+    # Learn a node's host key the first time, refuse it if it ever changes: the hub sends passwords and
+    # Wi-Fi keys over these connections, and any LAN device can claim a node's address.
+    # After re-flashing a node, run script/removenode.sh <N> on the hub to forget its old key.
+    StrictHostKeyChecking accept-new
 #   IdentityFile ~/.ssh/id_rsa
 #   IdentityFile ~/.ssh/id_dsa
 #   IdentityFile ~/.ssh/id_ecdsa

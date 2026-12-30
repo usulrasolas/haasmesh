@@ -28,7 +28,7 @@ for d in rt3200 rt3200mesh luma lumamesh ew72 ea8300; do refute "wireless_$d lea
 
 # ---- build names
 mkstub "$TMP/bin" make 'exit 0'
-export HAASMESH_VERSION=202612300000 HAASMESH_SKIP_LUCI_PIN=1
+export HAASMESH_VERSION=202612300000 HAASMESH_ALLOW_NO_ROOT_PW=1 HAASMESH_SKIP_LUCI_PIN=1
 H="$TMP/home"; mkdir -p "$H"; printf "MESH_KEY='test-mesh-key-1'\nAP_KEY='test-ap-key-12'\n" > "$H/.haasmesh-secrets"
 run() { t=$1; shift; (cd "$t" && HOME="$H" sh haasmesh/script/setupnodebuild.sh "$@" >"$t/out.log" 2>&1); }
 t=$(fake_tree)

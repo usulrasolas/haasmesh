@@ -3,6 +3,7 @@
 . "$(dirname "$0")/lib.sh"
 mkstub "$TMP/bin" make 'exit 0'
 export HAASMESH_VERSION=202612300000 HAASMESH_SKIP_LUCI_PIN=1
+export HAASMESH_ALLOW_NO_ROOT_PW=1   # most cases here are about other presets; the requirement itself is tested in test_buildguards.sh
 H="$TMP/home"; mkdir -p "$H"
 PUB="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeFakeFakeFakeFakeFakeFakeFakeFakeFakeFake owner@laptop"
 secrets() { { printf "MESH_KEY='test-mesh-key-1'\nAP_KEY='test-ap-key-12'\n"; printf '%s\n' "$@"; } > "$H/.haasmesh-secrets"; }

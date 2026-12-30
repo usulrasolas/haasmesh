@@ -107,11 +107,32 @@ accepts tagged frames for VLANs it does not belong to, so VLAN membership alone 
   The barn and garage/shed units keep the power they have now.
   The RT3200, EA8300, Luma and R4S keep their own supplies.
 
+### Every unit and its ports (deep-dive check against the 25.12.7 source)
+| Unit | Count, place | Backhaul | Clients | WAN | Wired speed | Notes |
+|---|---|---|---|---|---|---|
+| R4S | 1, rack | `eth1.20` (trunk, EdgeSwitch 0/1) | `eth1.10` feeds the LAN ports | `eth0` to modem | 1 Gbit/s | no radio; fixed hub |
+| RT3200 | 3, house | `lan3` or `lan4` to a backhaul port | `lan1`, `lan2` | `wan` empty | 1 Gbit/s | one of them is today's `.1`; becomes a plain node |
+| Luma | 1+, house | `lan` or `wan` to a backhaul port | none (Wi-Fi only) | none | 1 Gbit/s | needs its own power |
+| CF-EW72 | 1, house | `eth0` to EdgeSwitch 0/13 (PoE) | `eth1` | none | **100 Mbit/s** (both ports are 10/100) | |
+| EA8300 | 1 barn, 1 garage/shed | `lan1` or `lan2` to the CF-EW72 | `lan3`, `lan4` | `wan` empty | 1 Gbit/s | reaches the house over Wi-Fi; socket mapping **[verify]** |
+| CF-EW72 | 1 barn, 1 garage/shed | `eth0` (existing PoE supply) to the EA8300 | `eth1` | none | 100 Mbit/s | |
+
+Limits found in this check:
+- **R4S memory.** The 25.12.7 bootloader for this board is built for LPDDR4 memory only (`CONFIG_RAM_ROCKCHIP_LPDDR4`). The 4 GB model has LPDDR4;
+  the 1 GB model is believed to use DDR3 and would then not boot this image **[verify: `free -m` on the unit]**. A card that does not boot harms nothing.
+- **One backhaul cable per node into the rack.** `fixbatethmac.sh` gives both backhaul ports of a node the same MAC, so two cables from one node
+  into the same VLAN would confuse the switch. The second port is for a direct link to another node, as in the barn.
+- **R4S LAN chip above MTU 1500.** The `r8169` driver switches off checksum and segmentation offload on `eth1`. Expected to be invisible on this CPU; the bench measures it.
+- **Node addresses.** The hub hands out `.2-.17`, so at most 16 nodes besides the R4S.
+- **Scripts that assume a radio.** `setapssidpw.sh`, `setmeshssidpw.sh` and the factory-reset button run on every node including the hub. On the R4S the
+  wireless steps are skipped without errors, and a factory reset returns it to a working hub (its image holds no Wi-Fi keys). `flashled.sh` uses `red:power`.
+
 ### Wiring rules
 1. A node's backhaul port goes to a backhaul port. A node's *client* port never goes to a LAN port (second path between the same networks).
 2. Once the R4S is the hub, every other node's WAN socket stays empty: a fresh node that finds no hub but has a WAN address makes itself the hub.
    In the barn and garage/shed, the CF-EW72 cable goes in the router's backhaul port, never its WAN socket.
 3. At least one radio node stays wired, since the R4S has no radio.
+4. One backhaul cable per node into the rack switch (see above).
 
 ## Dependency changes
 | Item | Change | Reason |
@@ -149,6 +170,7 @@ On the bench:
 - Isolation: a laptop on a backhaul port gets no DHCP; `tcpdump ether proto 0x4305` on a LAN port shows nothing; tagged VLAN 20 frames sent into a LAN port do not arrive.
 - A fresh node on a backhaul port gets an address in `.2-.17` and uses `192.168.2.1` as gateway; pulling its cable moves it to the Wi-Fi mesh.
 - At the barn and garage/shed: `batctl o` on the site's router lists the R4S, and a wired client there reaches the internet.
+- `iperf3` through the R4S (LAN port to a wired node, and LAN to WAN) reaches the speeds expected of gigabit links.
 - From the WAN side, no R4S service answers. With a laptop directly on `eth1`, `192.168.3.1` answers.
 
 ## Left to the builder

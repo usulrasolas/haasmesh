@@ -13,6 +13,7 @@
 ## Global Constraints
 - OpenWrt stays at `v25.12.7`. LuCI feed pin: `1d5ca2b3b30b378cb4147f9c0cb4d827e5bf7473`.
 - R4S: target `rockchip/armv8`, profile `friendlyarm_nanopi-r4s`, board name `friendlyarm,nanopi-r4s`.
+- The unit is the 1 GB DDR3 model: the R4S image carries `buildpatch/r4s/package/boot/uboot-rockchip/patches/110-nanopi-r4s-1gb-ddr3.patch` (copied into the tree by `setupnodebuild.sh r4s`) and must be built from source.
 - VLAN 10 = LAN (`eth1.10`, MTU 1500), VLAN 20 = backhaul (`eth1.20`, MTU 1560), untagged `eth1` = service `192.168.3.1/24`, `eth1` MTU 1560, `eth0` = WAN.
 - Hub values: `192.168.2.1/24`, DHCP start 20, limit 230, leasetime 12h, hostname `MaxwellMesh_1`.
 - Nothing device-specific goes under `etc/` (it is copied onto every live node by `setupnode.sh`).

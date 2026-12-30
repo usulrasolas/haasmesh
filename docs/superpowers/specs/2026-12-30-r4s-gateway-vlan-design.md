@@ -118,8 +118,12 @@ accepts tagged frames for VLANs it does not belong to, so VLAN membership alone 
 | CF-EW72 | 1 barn, 1 garage/shed | `eth0` (existing PoE supply) to the EA8300 | `eth1` | none | 100 Mbit/s | |
 
 Limits found in this check:
-- **R4S memory.** The 25.12.7 bootloader for this board is built for LPDDR4 memory only (`CONFIG_RAM_ROCKCHIP_LPDDR4`). The 4 GB model has LPDDR4;
-  the 1 GB model is believed to use DDR3 and would then not boot this image **[verify: `free -m` on the unit]**. A card that does not boot harms nothing.
+- **R4S memory: the unit is the 1 GB model [owner, confirmed by `free` and the status page].** The 25.12.7 bootloader for this board is built
+  for LPDDR4 memory only (`CONFIG_RAM_ROCKCHIP_LPDDR4`), which the 4 GB model has; the 1 GB model has DDR3 and does not boot it.
+  Chosen route **[owner]**: stay on OpenWrt 25.12.7 and carry a small bootloader patch (`buildpatch/r4s/`) that switches the R4S to the
+  DDR3-1866 setup its sibling boards use. `setupnodebuild.sh r4s` copies the patch into the tree, so the R4S image **must be built from source**
+  and then boots only the 1 GB model. Boot is **[verify]** on the unit; a card that does not boot harms nothing.
+  Fallback if it does not boot: a full FriendlyWrt 25.12 build (vendor bootloader and kernel), as a separate piece of work.
 - **One backhaul cable per node into the rack.** `fixbatethmac.sh` gives both backhaul ports of a node the same MAC, so two cables from one node
   into the same VLAN would confuse the switch. The second port is for a direct link to another node, as in the barn.
 - **R4S LAN chip above MTU 1500.** The `r8169` driver switches off checksum and segmentation offload on `eth1`. Expected to be invisible on this CPU; the bench measures it.

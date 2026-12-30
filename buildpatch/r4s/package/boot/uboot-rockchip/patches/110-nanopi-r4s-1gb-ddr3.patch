@@ -1,0 +1,33 @@
+From: haasmesh
+Subject: [PATCH] rockchip: nanopi-r4s: use DDR3 memory setup (1 GB model)
+
+The NanoPi R4S is sold with 4 GB LPDDR4 or 1 GB DDR3 memory. U-Boot only
+carries the LPDDR4 setup for it, so the 1 GB model does not get past memory
+initialisation. Use the DDR3-1866 setup that the sibling FriendlyElec boards
+with the same memory (NanoPi NEO4, M4B, M4 2GB) already use.
+
+With this patch the image boots ONLY the 1 GB DDR3 model, not the 4 GB one.
+The same change is carried by GNU Guix (u-boot-nanopi-r4s-ddr3.patch) and by
+community OpenWrt builds for this board.
+---
+--- a/arch/arm/dts/rk3399-nanopi-r4s-u-boot.dtsi
++++ b/arch/arm/dts/rk3399-nanopi-r4s-u-boot.dtsi
+@@ -13,7 +13,7 @@
+  */
+ 
+ #include "rk3399-nanopi4-u-boot.dtsi"
+-#include "rk3399-sdram-lpddr4-100.dtsi"
++#include "rk3399-sdram-ddr3-1866.dtsi"
+ 
+ / {
+ 	smbios {
+--- a/configs/nanopi-r4s-rk3399_defconfig
++++ b/configs/nanopi-r4s-rk3399_defconfig
+@@ -53,7 +53,6 @@
+ CONFIG_REGULATOR_RK8XX=y
+ CONFIG_SPL_REGULATOR_RK8XX=y
+ CONFIG_PWM_ROCKCHIP=y
+-CONFIG_RAM_ROCKCHIP_LPDDR4=y
+ CONFIG_BAUDRATE=1500000
+ CONFIG_DEBUG_UART_SHIFT=2
+ CONFIG_SYS_NS16550_MEM32=y

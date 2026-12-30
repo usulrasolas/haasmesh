@@ -1,4 +1,7 @@
 
+# HAASMESH_SYSROOT is only for the tests (a fake /sys); empty on a node
+R=${HAASMESH_SYSROOT:-}
+led=""; ledafter=""
 #pass in seconds to flash for
 if [ $# -eq 0 ]; then # no args
  nsec=10
@@ -6,71 +9,77 @@ else
  nsec=$1
 fi
 
-if cat /sys/firmware/devicetree/base/model | grep -q "TP-Link Archer C7 v2"; then
+if cat $R/sys/firmware/devicetree/base/model | grep -q "TP-Link Archer C7 v2"; then
 echo "C7 v2"
-led=/sys/class/leds/tp-link\:green\:qss
+led=$R/sys/class/leds/tp-link\:green\:qss
 fi
-if cat /sys/firmware/devicetree/base/model | grep -q "TP-Link Archer C7 v4"; then
+if cat $R/sys/firmware/devicetree/base/model | grep -q "TP-Link Archer C7 v4"; then
 echo "C7 v4"
-led=/sys/class/leds/tp-link\:green\:wps
+led=$R/sys/class/leds/tp-link\:green\:wps
 fi
-if cat /sys/firmware/devicetree/base/model | grep -q "TP-Link Archer C7 v5"; then
+if cat $R/sys/firmware/devicetree/base/model | grep -q "TP-Link Archer C7 v5"; then
 echo "C7 v5"
-led=/sys/class/leds/tp-link\:green\:wps
+led=$R/sys/class/leds/tp-link\:green\:wps
 fi
-if cat /sys/firmware/devicetree/base/model | grep -q "TP-Link Archer A7 v5"; then
+if cat $R/sys/firmware/devicetree/base/model | grep -q "TP-Link Archer A7 v5"; then
 echo "A7 v5"
-led=/sys/class/leds/tp-link\:green\:wps
+led=$R/sys/class/leds/tp-link\:green\:wps
 fi
 
-if cat /sys/firmware/devicetree/base/model | grep -q "Linksys EA8300"; then
+if cat $R/sys/firmware/devicetree/base/model | grep -q "Linksys EA8300"; then
 echo "EA8300"
- if [ -f /sys/class/leds/ea8300:white:wps/brightness ]; then
-  led=/sys/class/leds/ea8300\:white\:wps
-  echo none > /sys/class/leds/ea8300\:white\:linksys/trigger
+ if [ -f $R/sys/class/leds/ea8300:white:wps/brightness ]; then
+  led=$R/sys/class/leds/ea8300\:white\:wps
+  echo none > $R/sys/class/leds/ea8300\:white\:linksys/trigger
 else
-  led=/sys/class/leds/white\:wps
-  echo none > /sys/class/leds/white\:linksys/trigger
+  led=$R/sys/class/leds/white\:wps
+  echo none > $R/sys/class/leds/white\:linksys/trigger
  fi
 fi
 
-if cat /sys/firmware/devicetree/base/model | grep -q "Linksys MR8300"; then
+if cat $R/sys/firmware/devicetree/base/model | grep -q "Linksys MR8300"; then
 echo "MR9000"
-led=/sys/class/leds/green\:panel
+led=$R/sys/class/leds/green\:panel
 fi
 
-if cat /sys/firmware/devicetree/base/model | grep -q "COMFAST CF-EW72"; then
+if cat $R/sys/firmware/devicetree/base/model | grep -q "COMFAST CF-EW72"; then
 echo "EW72"
-led=/sys/class/leds/cf-ew72\:blue\:wlan
-[ -d "$led" ] || led=/sys/class/leds/blue\:wlan   # name on OpenWrt 21.02 and later
+led=$R/sys/class/leds/cf-ew72\:blue\:wlan
+[ -d "$led" ] || led=$R/sys/class/leds/blue\:wlan   # name on OpenWrt 21.02 and later
 fi
 
-if cat /sys/firmware/devicetree/base/model | grep -q "Compex WPJ419 Haas"; then
+if cat $R/sys/firmware/devicetree/base/model | grep -q "Compex WPJ419 Haas"; then
 echo "IPQ4019 Haas"
-#led=/sys/class/leds/green\:usb
-led=/sys/class/leds/green\:wlan
+#led=$R/sys/class/leds/green\:usb
+led=$R/sys/class/leds/green\:wlan
 fi
 
-if cat /sys/firmware/devicetree/base/model | grep -q "Wavlink WL-WN531A6"; then
+if cat $R/sys/firmware/devicetree/base/model | grep -q "Wavlink WL-WN531A6"; then
 echo "Jetstream"
-led=/sys/class/leds/blue\:wifi2g
+led=$R/sys/class/leds/blue\:wifi2g
 fi
-if cat /sys/firmware/devicetree/base/model | grep -q "Xiaomi Redmi Router AC2100"; then
+if cat $R/sys/firmware/devicetree/base/model | grep -q "Xiaomi Redmi Router AC2100"; then
 echo "Redmi"
-led=/sys/class/leds/white\:status
+led=$R/sys/class/leds/white\:status
 fi
 
-if cat /sys/firmware/devicetree/base/model | grep -q "Xiaomi AX3600"; then
+if cat $R/sys/firmware/devicetree/base/model | grep -q "Xiaomi AX3600"; then
 echo "AX3600"
-led=/sys/class/leds/blue:aiot
+led=$R/sys/class/leds/blue:aiot
 fi
 
-if cat /sys/firmware/devicetree/base/model | grep -q "Linksys E8450"; then
+if cat $R/sys/firmware/devicetree/base/model | grep -q "Linksys E8450"; then
 echo "Belkin RT3200 or Linksys E8450"
-led=/sys/class/leds/inet\:blue
+led=$R/sys/class/leds/inet\:blue
 fi
 
-if cat /sys/firmware/devicetree/base/model | grep -q "WRTQ-329ACN"; then
+if cat $R/sys/firmware/devicetree/base/model | grep -q "NanoPi R4S"; then
+echo "NanoPi R4S"
+led=$R/sys/class/leds/red\:power
+ledafter=1   # this is its power light: leave it on afterwards
+fi
+
+if cat $R/sys/firmware/devicetree/base/model | grep -q "WRTQ-329ACN"; then
 echo "Luma"
 led="none"
 echo "flashing luma led ring for 2x$nsec sec"
@@ -82,6 +91,8 @@ for i in $(seq 0 $nsec); do
 done
 fi
 
+if [ -z "$led" ]; then echo "flashled: unknown model, no LED to flash"; exit 0; fi
+
 if [ "$led" != "none" ]; then
 echo "flashing led $led for 2x$nsec sec"
 echo none > $led/trigger
@@ -91,5 +102,6 @@ for i in $(seq 0 $nsec); do
  echo 0 > $led/brightness
  sleep 1
 done
+[ -z "$ledafter" ] || echo $ledafter > $led/brightness
 fi
 

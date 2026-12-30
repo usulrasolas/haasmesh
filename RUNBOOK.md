@@ -33,7 +33,9 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
 11. **A node's client port never goes into a LAN port of the switch** (that makes a second path between the same networks). Wired clients plug
     into the switch's LAN ports or into a node's client ports.
 
-12. **Keep at least one radio node cabled to the switch.** The R4S has no radio; a wired node is the only bridge between it and the Wi-Fi mesh.
+12. **Keep the house CF-EW72 and the server/mud-room RT3200 cabled to the switch.** They are the only bridges between the wired side and the Wi-Fi
+    mesh: the R4S has no radio, and the other house nodes no longer run the mesh on their radios. If both are down, the barn and the garage/shed lose the house.
+13. **A wired house node (`rt3200`, `luma`) has no Wi-Fi fallback.** It joins and works over its backhaul cable only; if the cable fails it is offline until fixed.
 
 ## 1. Prepare (once, on your build machine)
 1. Secrets file (outside the repo): see README, "Building images". **Pick new keys.** The old ones are in git history.
@@ -43,8 +45,10 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
    `usign -G -c "haasmesh firmware" -s firmware.sec -p firmware.pub`, keep `firmware.sec` private,
    put `firmware.pub` at `etc/haasmesh/firmware.pub` in the repo and **commit it before you build any image**
    (an image only trusts the key that was in the repo when it was built).
-3. Build the five LOCAL images for the first flash (README has the exact commands). The device names are `rt3200`, `luma`, `ea8300`, `ew72`, `r4s`.
-   - `export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)` once, and use the same value for all five builds.
+3. Build the six LOCAL images for the first flash (README has the exact commands). The build names are `rt3200`, `rt3200mesh`, `luma`, `ea8300`, `ew72`, `r4s`.
+   - `rt3200mesh` is for the one RT3200 in the server/mud room; `rt3200` is for the other two. Both builds write a file with the same name, so copy
+     the first image away (for example to `rt3200mesh-sysupgrade.itb`) before building the second, and label the unit.
+   - `export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)` once, and use the same value for all six builds.
    - The `r4s` image goes onto an SD card (section 3e). It has no Wi-Fi keys but does hold the mesh-management private key: keep it as private as the others.
    - Run `make` once per device. Re-run `setupnodebuild.sh <device>` before each build (it resets `files/` and `.config`).
    - **CF-EW72:** if the build says the image is too big, drop the packages named in `etc/config/diffconfig_ew72`, rebuild.
@@ -112,9 +116,11 @@ The R4S is today's gateway, so testing its new card means a short internet outag
 1. Set up the **EdgeSwitch** (section 1b) on the bench.
 2. Boot the **R4S** from the new card (section 3e) with its WAN on the modem and its LAN on switch port 1. It is the hub (`192.168.2.1`) at once.
    If it does not boot, put the old card back and stop: everything below needs a working hub.
-3. Flash one **RT3200** (section 3a) and cable `lan3` to a backhaul port. It must come up as `192.168.2.2`.
+3. Flash one **RT3200** with the `rt3200` image (section 3a) and cable `lan3` to a backhaul port. It must come up as `192.168.2.2`.
+   Without the cable it cannot join at all: it has no mesh radio.
 4. Flash one **EA8300** (3b), one **Luma** (3c) and one **CF-EW72** (3d) the same way.
-5. Run the checks in section 4 on each, including the large-packet and isolation checks.
+5. Run the checks in section 4 on each, including the radio, large-packet and isolation checks.
+   Then pull the EA8300's backhaul cable: within a minute or two it must still reach `192.168.2.1`, now over its own mesh radio.
    With the `AP_SSID` preset, bench nodes broadcast your real Wi-Fi name as soon as they join. If the old mesh is still running nearby under the
    same name, phones may hop onto the bench: build the bench images without `AP_SSID`, or keep the bench short.
 6. To go back to the old setup for now: power off the bench nodes, put the old card back in the R4S.
@@ -169,6 +175,8 @@ sysupgrade -n -v /tmp/<image>        # flashes and reboots; the ssh session will
 - A unit whose board name is `linksys,e8450` (no `-ubi`) is on the old layout and cannot take this image at all. Stop.
 - Leave `wan` empty. The R4S is the hub; an RT3200 with an address on `wan` and no hub in reach would make itself a second hub (`192.168.2.1`).
 - Into the rack switch: one cable, from `lan3` or `lan4`, to a backhaul port.
+- **Which image:** `rt3200mesh` on the unit in the server/mud room (it keeps the Wi-Fi mesh as a second landing point for the outbuildings),
+  `rt3200` on the other two (clients on both radios, no Wi-Fi mesh).
 
 ### 3b. Linksys EA8300 (`linksys,ea8300`): two flashes from 19.07, and a bootloader setting
 The 25.12 kernel no longer fits the old 3 MB kernel partition. The image declares `compat_version 2.0` and carries this instruction itself:
@@ -217,10 +225,12 @@ After this the unit is on layout 2.0, and later 25.12 updates use the normal sys
   says the device is "not supported by this image" with "Image version mismatch ... force required" (swconfig to DSA), and these three checks apply before `-F -n`
   (board name exactly `luma,wrtq-329acn`, the `luma_wrtq-329acn` image, nothing else in the message) **[unverified on a real unit]**.
 - The unit that rejected its password needs a 5+ second reset first.
+- Its Wi-Fi is for clients only. It joins the hub through a backhaul cable, so cable it to a backhaul port of the switch before expecting an address other than `.19`.
 - The LED ring is controlled by `i2cset`; if it stays dark after boot, check `i2cdetect -y 2` **[unverified]**.
 
 ### 3d. COMFAST CF-EW72 (`comfast,cf-ew72`)
 - `eth0` = PoE/uplink = **backhaul**. `eth1` = client port. Both are 10/100 ports.
+- Its 5 GHz radio carries the mesh link only (channel 149). Wi-Fi clients near it connect on 2.4 GHz.
 - House unit: `eth0` to EdgeSwitch port 13 (PoE from the switch). Barn and garage/shed units: `eth0` through their own PoE supply to a backhaul port
   (`lan1` or `lan2`) of the EA8300 there. **Flash the CF-EW72 before that cable goes in** (rule 8).
 - **Flash the other two indoors before mounting.** Power through the PoE injector into `eth0`; connect the laptop to `eth1`
@@ -278,19 +288,40 @@ The whole of 3e is **[unverified on a real unit]**: the image builds, but only y
 ```bash
 cat /tmp/sysinfo/board_name; grep DISTRIB_RELEASE /etc/openwrt_release     # expect 25.12.7
 passwd                                                                     # only if you built without ROOT_PW: set a root password right away
-ip -br link                                                                # ports and mesh0 present
-batctl if                                                                  # lists mesh0 plus the backhaul ports
+ip -br link                                                                # ports present; mesh0 on ew72, ea8300 and rt3200mesh only
+batctl if                                                                  # the backhaul ports, plus mesh0 where the device has one
 batctl o | head                                                            # originators = other nodes visible
 uci show network | grep -E "bat_eth|macaddr"                               # backhaul MACs start with 00:
 cat /etc/haasmesh/version                                                  # the 12-digit HAASMESH_VERSION you built with
-iwinfo | grep -E "ESSID|Mode"                                              # mesh0 and the AP up
+iwinfo | grep -E "ESSID|Mode|Channel"                                      # access points (and mesh0) up, on the channels in the table below
 ```
-Pass: model matches, mesh0 up, `batctl o` shows at least one other node, backhaul ports in `batctl if`.
-(The R4S has no radio: no `mesh0`, and `iwinfo` prints nothing. Its checks are in 3e.)
+Pass: model matches, `batctl o` shows at least one other node, backhaul ports in `batctl if`, and the radios match this table:
+
+| Unit | 5 GHz | 2.4 GHz |
+|---|---|---|
+| CF-EW72 | `mesh0` only, channel 149, 40 MHz | access point, 20 MHz |
+| EA8300 | upper radio: `mesh0` only, channel 149, 40 MHz; lower radio: access point, channel 36, 80 MHz | access point, 20 MHz |
+| RT3200 with `rt3200`, Luma | access point only, 40 MHz, channel 36, 44 or 157 | access point, 20 MHz |
+| RT3200 with `rt3200mesh` | `mesh0` + access point, channel 149, 40 MHz | access point, 20 MHz |
+
+On a mesh unit, `iw dev mesh0 station dump | grep -E "Station|signal avg|tx bitrate"` lists its peers; the barn and garage/shed CF-EW72s should show
+the house CF-EW72 and the server/mud-room RT3200 once those are up.
+
+Channels are assigned when a node joins, from its number N in `192.168.2.N`: 2.4 GHz takes 1, 6, 11 and the 5 GHz client channel takes 36, 44, 157
+for N mod 3 = 0, 1, 2. Note them here, and if two units near each other share a channel, change one with
+`script/setchannels.sh <5 GHz> <2.4 GHz>` on that unit (`-` leaves a band alone; 5 GHz can only be changed on `rt3200` and Luma units).
+
+| Node (192.168.2.N) | Unit and room | 5 GHz clients | 2.4 GHz |
+|---|---|---|---|
+| | | | |
+| | | | |
+| | | | |
+| | | | |
+(The R4S has no radio: `iwinfo` prints nothing. Its checks are in 3e.)
 
 Wired nodes, once cabled to a backhaul port:
 ```bash
-ip link | grep "mtu 1560"           # must list every backhaul port that "batctl if" names (not mesh0)
+ip link | grep "mtu 1560"           # must list every Ethernet backhaul port that "batctl if" names
 ping -c 3 -s 1472 192.168.2.1        # full-size packets (1472 + 28 = 1500 bytes) must get through the switch
 iperf3 -c 192.168.2.1 -t 10          # roughly 900 Mbit/s on gigabit ports, 90 on a CF-EW72
 ```
@@ -326,7 +357,8 @@ mesh (new keys, new firmware), which is why the bench island comes first.
 
 ## 6. If something goes wrong
 - **Does not boot:** hold reset 5+ seconds. If still dead, use the device's recovery method (U-Boot/TFTP or serial) **[unverified per device]**.
-- **Node reachable only at `192.168.2.19`:** it never found a parent. Check backhaul cables, then `batctl o`.
+- **Node reachable only at `192.168.2.19`:** it never found a parent. Check backhaul cables, then `batctl o`. An `rt3200` or Luma unit can only join by cable.
+- **A house node went offline:** its backhaul cable or switch port. Only the server/mud-room RT3200 falls back to the Wi-Fi mesh.
 - **Dry-run complains:** stop. Do not force.
 - **Whole mesh down:** check the R4S first (3e, step 6). It works standalone: a laptop on a LAN port of the switch, or cabled straight to its LAN socket (`192.168.3.1`), must reach it.
 - **R4S dead:** put the old SD card back. The nodes keep their Wi-Fi up but have no gateway until an R4S with the new card is back.

@@ -9,7 +9,7 @@ airtime. The house is where the traffic is **[owner]**, and its nodes have wired
 
 ## Decisions
 - House nodes run wired, with both radios for clients **[owner]**.
-- One RT3200, the one in the server and mud room, keeps the Wi-Fi mesh fallback **[owner]**.
+- One RT3200 keeps the Wi-Fi mesh fallback: the one in the server and mud room, which also holds the rack and the R4S **[owner]**.
 - The EA8300s keep meshing, on one of their two 5 GHz radios **[owner]**. Hardware allows only the upper-band radio on channel 149.
 - The three CF-EW72s have reasonable line of sight to each other **[owner]**; they carry the house-to-outbuilding links.
 

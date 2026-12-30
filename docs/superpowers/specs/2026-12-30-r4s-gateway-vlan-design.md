@@ -190,7 +190,7 @@ On the bench:
 - A fresh node on a backhaul port gets an address in `.2-.17` and uses `192.168.2.1` as gateway; pulling its cable moves it to the Wi-Fi mesh.
 - At the barn and garage/shed: `batctl o` on the site's router lists the R4S, and a wired client there reaches the internet.
 - `iperf3` through the R4S (LAN port to a wired node, and LAN to WAN) reaches the speeds expected of gigabit links.
-- From the WAN side, no R4S service answers. With a laptop directly on `eth1`, `192.168.3.1` answers.
+- From the WAN side, no R4S service answers (ping is allowed by OpenWrt's default firewall). With a laptop directly on `eth1`, `192.168.3.1` answers.
 
 ## Left to the builder
 File layout for device-only files, exact runbook wording, and test tooling, within the rules above.

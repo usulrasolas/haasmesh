@@ -288,7 +288,7 @@ A CF-EW72 or Luma reached only over Wi-Fi passes the large ping too; pull nothin
 Isolation, once, with a laptop (replace `enp3s0`):
 - On a **backhaul** port the laptop gets **no** DHCP address (`nmcli device show enp3s0 | grep IP4.ADDRESS` stays empty).
 - On a **LAN** port it gets `192.168.2.x`, and `sudo tcpdump -i enp3s0 -c 5 ether proto 0x4305` stays silent for a minute (no mesh frames on the LAN).
-- From outside (a phone on mobile data, or a port scan of your public address), nothing on the R4S answers.
+- From outside (a phone on mobile data, or a port scan of your public address), the R4S answers ping and nothing else: no web page, no ssh.
 
 ## 5. Cut over the live mesh
 Internet is down from step 1 until the first reflashed node is back, and each outbuilding is offline until its own pair is done.

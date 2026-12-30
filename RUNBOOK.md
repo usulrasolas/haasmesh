@@ -116,7 +116,7 @@ Do this before anything is flashed. It tells you what each unit runs and proves 
    the unit's label. To flash it you need its own root password, or a 5+ second reset next to it (step 1).
    Write on each unit: its room, its model, its old address, and the image it will get (`rt3200`, `rt3200mesh`, `luma`, `lumamesh`, `ea8300`, `ew72`).
    **What yours showed (December 2026):** old hub = RT3200 at `.1`; RT3200s at `.2` and `.3`; EA8300 at `.5` (19.07.4); CF-EW72 at `.8`;
-   three units at `.12`, `.14`, `.15` that refuse the hub's key, all with MAC addresses starting `5c:a9:33` (the Lumas, by their shared maker prefix;
+   three units at `.12`, `.14`, `.15` that refuse the hub's key but accept their own root password (the one their web page takes), all with MAC addresses starting `5c:a9:33` (the Lumas, by their shared maker prefix;
    compare with the labels). Only `.15` has working cable links; `.12` and `.14` are on radio alone. The gateway is the R4S at `192.168.2.251`.
 4. **Back up** each old node as rule 5 says, and note the modem's own address. If the modem hands out `192.168.2.x` or `192.168.3.x` addresses to the
    R4S, tell me first: both ranges are used inside the mesh.
@@ -328,7 +328,9 @@ After this the unit is on layout 2.0, and later 25.12 updates use the normal sys
 - Current firmware version is unknown, so dry-run first (`sysupgrade -T -n`). A unit already on a 25.12-era firmware passes silently. An older one
   says the device is "not supported by this image" with "Image version mismatch ... force required" (swconfig to DSA), and these three checks apply before `-F -n`
   (board name exactly `luma,wrtq-329acn`, the `luma_wrtq-329acn` image, nothing else in the message) **[unverified on a real unit]**.
-- The unit that rejected its password needs a 5+ second reset first.
+- The three in service refuse the old hub's key but accept `ssh root@192.168.2.N` with their own root password, so no reset is needed.
+- On the OLD firmware only one of the two sockets carries the mesh (`eth0`); the other is a client port, and a cable there shows traffic on the
+  switch but no mesh link. On the new image both sockets are backhaul, so either works.
 - **Which image:** `luma` on a Luma that has a backhaul cable to the switch; `lumamesh` on the master-bedroom Luma, which has none.
 - With `luma`, its Wi-Fi is for clients only. It joins the hub through a backhaul cable, so cable it to a backhaul port of the switch before expecting an address other than `.19`.
 - With `lumamesh`, its 5 GHz radio carries the mesh and clients together on channel 149, and the mesh is its only way to the hub. Before relying on it,

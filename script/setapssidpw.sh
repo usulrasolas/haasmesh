@@ -1,4 +1,6 @@
 if [ $# -lt 2 ]; then echo "have to enter 2 arguments, an ssid and pw"; exit; fi
+# an empty or placeholder name would be pushed to every node
+case "$1" in ""|"no radio") echo "refusing the name '$1': enter the real name"; exit 1;; esac
 if [ ${#2} -gt 63 ]; then echo "pw too long - has to be at most 63 characters"; exit; fi
 if [ ${#2} -lt 8 ]; then echo "pw too short - has to be at least 8 characters"; exit; fi
 

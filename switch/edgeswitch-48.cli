@@ -1,7 +1,10 @@
-! Ubiquiti EdgeSwitch 48 (ES-48-750W): LAN / backhaul VLANs for the haasmesh rack.
-! Paste into the CLI (serial console or ssh). Explanation and port map: RUNBOOK.md section 1b.
-! Before pasting: factory reset, new password, firmware update, and check that no port is in
-! 24 V passive PoE mode. Lines starting with "!" are comments.
+! Ubiquiti EdgeSwitch 48 (ES-48-750W): LAN / backhaul VLANs for the haasmesh rack. Part 1 of 2: ports.
+! Explanation and port map: RUNBOOK.md section 1b. Lines starting with "!" are comments.
+!
+! SERIAL CONSOLE ONLY. Over ssh or the web this locks you out half-way: it takes every port out of
+! VLAN 1 while the switch's own address is still there.
+! Before pasting: factory reset, new password, firmware update, no port in 24 V passive PoE mode.
+! Then log in on the console, type   enable   yourself (it may ask for a password), and paste the rest.
 !
 !  1        trunk to the NanoPi R4S LAN socket (VLAN 10 + 20 tagged)
 !  2        trunk to the TL-SG1024DE (only if used)
@@ -9,7 +12,8 @@
 !  13       backhaul for the house CF-EW72, PoE 802.3af/at
 !  14-16    spare backhaul
 !  17-48    LAN (VLAN 10 untagged)
-enable
+!  49-52    SFP, unused: left in VLAN 1, tagged frames refused
+terminal length 0
 vlan database
 vlan 10
 vlan 20
@@ -46,13 +50,11 @@ vlan acceptframe admituntaggedonly
 vlan ingressfilter
 poe opmode shutdown
 exit
+interface 0/49-0/52
+vlan acceptframe admituntaggedonly
+vlan ingressfilter
+exit
 exit
 show vlan port all
 show poe status all
-!
-! Management moves to VLAN 10 at 192.168.2.250. A network session drops when these take effect:
-! use the serial console, or reconnect afterwards from a LAN port (17-48).
-network protocol none
-network parms 192.168.2.250 255.255.255.0 192.168.2.1
-network mgmt_vlan 10
-write memory
+! Read the two tables above, then paste switch/edgeswitch-48-management.cli.

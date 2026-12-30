@@ -38,13 +38,21 @@ check  "the hub carries the matching public key" cmp -s "$H/.haasmesh-meshkey.pu
 check  "the hub authorises the owner key too" grep -qxF "$PUB" "$F/etc/dropbear/authorized_keys"
 check  "the hub gets the root password preset" grep -q '^\$6\$' "$F/etc/haasmesh/rootpw.hash"
 
+check  "the r4s build says its image holds the mesh-management private key" grep -qi "private key" "$t/out.log"
+refute "the r4s build does not call its image free of secrets" grep -qi "no Wi-Fi keys are inside. Publish" "$t/out.log"
+# only the public half lost (key copied to a new build machine): rebuilt from the private half, which must not change
+cp "$H/.haasmesh-meshkey" "$TMP/priv1"; rm "$H/.haasmesh-meshkey.pub"; t=$(fake_tree)
+check  "a build with the public half missing succeeds" run "$t" r4s
+check  "the private mesh-management key is never replaced" cmp -s "$TMP/priv1" "$H/.haasmesh-meshkey"
+check  "the public half is rebuilt from it" sh -c "test \"\$(cut -d' ' -f1,2 '$H/.haasmesh-meshkey.pub')\" = \"\$(cut -d' ' -f1,2 '$TMP/pub1')\""
+
 for d in rt3200 r4s; do
   t=$(fake_tree); F="$t/files"
   check  "$d --publish build succeeds" run "$t" --publish $d
   for f in etc/haasmesh/rootpw.hash etc/haasmesh/ap_ssid etc/haasmesh/timezone etc/dropbear/authorized_keys root/.ssh/id_rsa root/.ssh/id_rsa.pub; do
     refute "$d --publish image has no $f" test -e "$F/$f"
   done
-  refute "$d --publish image holds no private key anywhere" grep -rq "PRIVATE KEY" "$F"
+  refute "$d --publish image holds no private key anywhere" grep -rqE "BEGIN [A-Z ]*PRIVATE KEY" "$F"
 done
 
 secrets
@@ -59,6 +67,8 @@ t=$(fake_tree)
 secrets "ROOT_PW='short'";                         refute "a root password under 8 characters is refused" run "$t" rt3200
 secrets "AP_SSID='123456789012345678901234567890123'"; refute "a Wi-Fi name over 32 characters is refused" run "$t" rt3200
 secrets "TIMEZONE='Mars/Olympus'";                 refute "an unknown time zone is refused" run "$t" rt3200
+printf "MESH_KEY='test-mesh-key-1'\nAP_KEY='test-ap-key-12'\nSSH_PUBKEY='ssh-ed25519 AAAA one\nssh-ed25519 BBBB two'\n" > "$H/.haasmesh-secrets"
+refute "more than one line in SSH_PUBKEY is refused" run "$t" rt3200
 secrets "SSH_PUBKEY='not a key'";                  refute "something that is not an SSH public key is refused" run "$t" rt3200
 secrets "SSH_PUBKEY='-----BEGIN OPENSSH PRIVATE KEY-----'"; refute "a private key in SSH_PUBKEY is refused" run "$t" rt3200
 
@@ -91,17 +101,23 @@ check  "apssid.sh falls back to HaasMeshWifi" sh -c "test \"\$(HAASMESH_PRESET_D
 refute "lookforparent.sh no longer hard-codes the joined Wi-Fi name" grep -q "ssid='HaasMeshWifi'" "$REPO/script/lookforparent.sh"
 check  "lookforparent.sh asks apssid.sh" grep -q "apssid.sh" "$REPO/script/lookforparent.sh"
 
-# ---- ready-to-paste switch configuration
-C="$REPO/switch/edgeswitch-48.cli"
-check  "switch command file exists" test -s "$C"
-block() { awk -v r="$1" '$0=="interface " r {p=1; next} p && $0=="exit" {exit} p' "$C"; }
-for r in 0/1-0/2 0/3-0/16; do check "ports $r get the large frame size" sh -c "awk -v r='$r' '\$0==\"interface \" r {p=1; next} p && \$0==\"exit\" {exit} p' '$C' | grep -qx 'mtu 9216'"; done
-for r in 0/1-0/2 0/3-0/16 0/17-0/48; do
-  check "ports $r have ingress filtering on" sh -c "awk -v r='$r' '\$0==\"interface \" r {p=1; next} p && \$0==\"exit\" {exit} p' '$C' | grep -qx 'vlan ingressfilter'"
-  check "ports $r have PoE off" sh -c "awk -v r='$r' '\$0==\"interface \" r {p=1; next} p && \$0==\"exit\" {exit} p' '$C' | grep -qx 'poe opmode shutdown'"
-done
+# ---- ready-to-paste switch configuration (two files: ports first, management last)
+C="$REPO/switch/edgeswitch-48.cli"; M="$REPO/switch/edgeswitch-48-management.cli"
+check  "switch port file exists" test -s "$C"
+check  "switch management file exists" test -s "$M"
+inblock() { awk -v r="$1" '$0=="interface " r {p=1; next} p && $0=="exit" {exit} p' "$C" | grep -qx "$2"; }
+for r in 0/1-0/2 0/3-0/16; do check "ports $r get the large frame size" inblock $r "mtu 9216"; done
+for r in 0/1-0/2 0/3-0/16 0/17-0/48 0/49-0/52; do check "ports $r have ingress filtering on" inblock $r "vlan ingressfilter"; done
+for r in 0/1-0/2 0/3-0/16 0/17-0/48; do check "ports $r have PoE off" inblock $r "poe opmode shutdown"; done
+check  "the unused SFP ports accept no tagged frames" inblock 0/49-0/52 "vlan acceptframe admituntaggedonly"
 check  "PoE is switched on for exactly one port" test "$(grep -c '^poe opmode auto$' "$C")" = 1
-refute "passive 24 V PoE is never configured" grep -qi "passive24v" "$C"
-check  "the configuration is saved" grep -qx "write memory" "$C"
-check  "the runbook points at the command file" grep -q "switch/edgeswitch-48.cli" "$REPO/RUNBOOK.md"
+refute "passive 24 V PoE is never configured" grep -qi "^poe opmode passive24v" "$C"
+check  "paging is switched off before anything prints" sh -c "test \"\$(grep -v '^!' '$C' | head -n 1)\" = 'terminal length 0'"
+refute "'enable' is typed by hand, not pasted (it may ask for a password)" grep -qx "enable" "$C"
+refute "the port file does not touch management" grep -q "^network " "$C"
+check  "management moves to VLAN 10" grep -qx "network mgmt_vlan 10" "$M"
+check  "the configuration is saved without a prompt" grep -qx "write memory confirm" "$M"
+check  "the runbook points at the port file" grep -q "switch/edgeswitch-48.cli" "$REPO/RUNBOOK.md"
+check  "the runbook points at the management file" grep -q "switch/edgeswitch-48-management.cli" "$REPO/RUNBOOK.md"
+check  "the runbook requires the serial console for the switch" grep -qi "serial console only" "$REPO/RUNBOOK.md"
 finish

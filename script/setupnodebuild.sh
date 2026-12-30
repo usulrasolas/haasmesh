@@ -89,6 +89,7 @@ if [ $publish -eq 0 ]; then
     command -v openssl >/dev/null 2>&1 || die "ROOT_PW needs openssl on the build host"
   fi
   if [ -n "$SSH_PUBKEY" ]; then
+    [ "$(printf '%s\n' "$SSH_PUBKEY" | wc -l)" -eq 1 ] || die "SSH_PUBKEY must be a single line (one public key)"
     case "$SSH_PUBKEY" in *PRIVATE*) die "SSH_PUBKEY holds a PRIVATE key; put the .pub line there";; esac
     case "$SSH_PUBKEY" in "ssh-ed25519 "?*|"ssh-rsa "?*|"ecdsa-sha2-"?*" "?*) ;; *) die "SSH_PUBKEY must be one public key line (ssh-ed25519 ..., ssh-rsa ... or ecdsa-sha2-...)";; esac
   fi
@@ -104,11 +105,16 @@ if [ $publish -eq 0 ]; then
   fi
   # mesh-management key: lets the hub run commands on every node (monitor tab) without setpasswds.sh.
   # Made once, kept next to the secrets file, never in the repo.
-  if [ ! -s "$MESHKEY" ] || [ ! -s "$MESHKEY.pub" ]; then
-    command -v ssh-keygen >/dev/null 2>&1 || die "ssh-keygen is needed to create the mesh-management key (install openssh-client)"
-    rm -f "$MESHKEY" "$MESHKEY.pub"
+  # An existing private key is NEVER replaced: the nodes already flashed trust only that one.
+  command -v ssh-keygen >/dev/null 2>&1 || die "ssh-keygen is needed for the mesh-management key (install openssh-client)"
+  if [ ! -s "$MESHKEY" ]; then
+    [ ! -e "$MESHKEY.pub" ] || die "$MESHKEY.pub exists but $MESHKEY is missing: restore the private key, or remove the .pub to start a new one (old nodes will not trust it)"
     ssh-keygen -q -t rsa -b 3072 -N "" -C "haasmesh hub" -f "$MESHKEY" || die "could not create $MESHKEY"
-    echo "Created the mesh-management key $MESHKEY (keep it private; every local image trusts it)."
+    echo "Created the mesh-management key $MESHKEY (keep it private and back it up; every local image trusts it)."
+  elif [ ! -s "$MESHKEY.pub" ]; then
+    chmod 600 "$MESHKEY"
+    ssh-keygen -y -f "$MESHKEY" > "$MESHKEY.pub" || die "could not read $MESHKEY to rebuild $MESHKEY.pub"
+    echo "Rebuilt $MESHKEY.pub from the existing private key."
   fi
   chmod 600 "$MESHKEY"
 fi
@@ -222,5 +228,5 @@ case " $COMMON_DEVICES " in
 esac
 if [ $publish -eq 1 ]; then echo "RELEASE image ($HAASMESH_VERSION): placeholders kept, radios off by default, safe to publish; flash only with config kept."
   echo "Build it with:  make -j\$(nproc) EXTRA_IMAGE_NAME=release   (signrelease.sh only accepts files named ...-release-...)"
-elif [ $wired -eq 1 ]; then echo "LOCAL image ($HAASMESH_VERSION): this device has no radio, so no Wi-Fi keys are inside. Publish only --publish builds all the same."
+elif [ $wired -eq 1 ]; then echo "LOCAL image ($HAASMESH_VERSION): holds the mesh-management PRIVATE KEY (root on every node) and any root password hash. Do NOT upload this image; treat its SD card the same way."
 else echo "LOCAL image ($HAASMESH_VERSION): secrets are baked in. Do NOT upload this image."; fi

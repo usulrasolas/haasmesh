@@ -41,7 +41,7 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
    (an image only trusts the key that was in the repo when it was built).
 3. Build the five LOCAL images for the first flash (README has the exact commands). The device names are `rt3200`, `luma`, `ea8300`, `ew72`, `r4s`.
    - `export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)` once, and use the same value for all five builds.
-   - The `r4s` image needs no secrets file and goes onto an SD card (section 3e).
+   - The `r4s` image goes onto an SD card (section 3e). It has no Wi-Fi keys but does hold the mesh-management private key: keep it as private as the others.
    - Run `make` once per device. Re-run `setupnodebuild.sh <device>` before each build (it resets `files/` and `.config`).
    - **CF-EW72:** if the build says the image is too big, drop the packages named in `etc/config/diffconfig_ew72`, rebuild.
    - Images land in `bin/targets/*/*/` as `*-squashfs-sysupgrade.*`. Keep one per device type.
@@ -78,20 +78,16 @@ VLAN membership alone does not keep LAN and backhaul apart.
    `192.168.1.2` (give the laptop `192.168.1.100/24`). Log in with `ubnt` / `ubnt` and **change the password at once**. Update the firmware.
 2. **Before any router is plugged in**, check that no port is in 24 V passive PoE mode (`show poe status all`, or the PoE column of the port list).
    Passive mode puts 24 V on the cable whether or not the device wants it; the RT3200, EA8300, Luma and R4S are not built for that.
-3. Configure it from the serial console (RJ45 console port, 115200 baud) or over ssh. The commands below follow the EdgeSwitch CLI Command
-   Reference; firmware versions differ a little, so read the result back with the `show` commands **[unverified on this unit]**.
-   The ready-to-paste commands for the port map above are in `switch/edgeswitch-48.cli`. Paste everything up to the `show` lines, read the
-   output of `show vlan port all` and `show poe status all`, then go on to step 4.
-4. **Management last, or you lock yourself out.** These three lines move the switch's own address to VLAN 10; a session over the network drops
-   the moment they take effect. Run them from the serial console, or accept the drop and reconnect from a LAN port (17-48):
-   ```
-   network protocol none
-   network parms 192.168.2.250 255.255.255.0 192.168.2.1
-   network mgmt_vlan 10
-   write memory
-   ```
-   `write memory` saves the configuration; without it a power cut undoes everything. Reach the switch afterwards at `192.168.2.250` from the LAN.
-5. Ports 49-52 (SFP) are left alone. Use them, with fiber, if a building is ever linked by cable (for example garage to shed through the conduit).
+3. Configure it from the **serial console only** (RJ45 console port, 115200 baud, a USB serial cable). Not over ssh or the web page: the
+   commands take every port out of VLAN 1 while the switch's own address is still there, so a network session dies half-way and a power
+   cycle then discards everything. The commands follow the EdgeSwitch CLI Command Reference; firmware versions differ a little **[unverified on this unit]**.
+   - Log in, then type `enable` yourself (it may ask for a password; pasting past that prompt would lose a line).
+   - Paste `switch/edgeswitch-48.cli`. It ends with `show vlan port all` and `show poe status all`: check that ports 1-2 are tagged members of
+     10 and 20, ports 3-16 are in VLAN 20, ports 17-48 in VLAN 10, and that only port 13 has PoE on.
+4. **Management last.** Paste `switch/edgeswitch-48-management.cli`. It moves the switch's own address to VLAN 10 (`192.168.2.250`) and ends with
+   `write memory confirm`, which saves the configuration without asking; without the save, a power cut undoes everything.
+   Reach the switch afterwards at `192.168.2.250` from a LAN port (17-48).
+5. Ports 49-52 (SFP) stay in VLAN 1 and refuse tagged frames. Use them, with fiber, if a building is ever linked by cable (for example garage to shed through the conduit).
 
 **TL-SG1024DE (optional).** Not needed while the EdgeSwitch has free ports. If used: in its web page enable 802.1Q VLAN, port 1 tagged member of
 10 and 20 (to EdgeSwitch port 2), ports 2-8 untagged members of 20 with PVID 20, ports 9-24 untagged members of 10 with PVID 10, remove every port
@@ -112,6 +108,8 @@ The R4S is today's gateway, so testing its new card means a short internet outag
 3. Flash one **RT3200** (section 3a) and cable `lan3` to a backhaul port. It must come up as `192.168.2.2`.
 4. Flash one **EA8300** (3b), one **Luma** (3c) and one **CF-EW72** (3d) the same way.
 5. Run the checks in section 4 on each, including the large-packet and isolation checks.
+   With the `AP_SSID` preset, bench nodes broadcast your real Wi-Fi name as soon as they join. If the old mesh is still running nearby under the
+   same name, phones may hop onto the bench: build the bench images without `AP_SSID`, or keep the bench short.
 6. To go back to the old setup for now: power off the bench nodes, put the old card back in the R4S.
 
 Do not put bench nodes on the production switch until the old mesh is retired: a node on the same wire as old nodes
@@ -229,6 +227,9 @@ The whole of 3e is **[unverified on a real unit]**: the image builds, but only y
   (DDR3) model and does not start a 4 GB one.
 - **Do not use `sysupgrade`.** FriendlyWrt calls the board `friendlyelec,nanopi-r4s`; the image accepts `friendlyarm,nanopi-r4s` and is refused. Never force it.
 - **Use a new SD card and keep the old one untouched.** Putting the old card back is the way back to today's gateway. Any card of 1 GB or more will do.
+- **The image file and the card it is written to hold the mesh-management private key** (root on every node) and your root password hash.
+  Never upload the image, and wipe or destroy the card when you retire it.
+- If your modem hands the R4S a WAN address in `192.168.3.x`, tell me first: that range is the R4S's own service address and must be changed.
 
 1. Build the image from source (README): `bin/targets/rockchip/armv8/openwrt-*-friendlyarm_nanopi-r4s-squashfs-sysupgrade.img.gz`.
 2. Put the new card in a reader on the build machine and find its name. **Writing to the wrong device erases that disk.**
@@ -291,8 +292,10 @@ Isolation, once, with a laptop (replace `enp3s0`):
 
 ## 5. Cut over the live mesh
 Internet is down from step 1 until the first reflashed node is back, and each outbuilding is offline until its own pair is done.
-1. **Rack.** Install the configured EdgeSwitch. Move the R4S to the new card (3e): WAN to the modem, LAN to port 1. Check it is up at `192.168.2.1`.
-2. **House nodes, one at a time** (rule 1): flash it (3a or 3c), run section 4, then cable its backhaul port to a backhaul port of the switch.
+1. **Rack.** Unplug the WAN cable of the old hub (if a router other than the R4S holds `192.168.2.1` today) and leave it out for good.
+   Install the configured EdgeSwitch. Move the R4S to the new card (3e): WAN to the modem, LAN to port 1. Check it is up at `192.168.2.1`.
+2. **House nodes, one at a time** (rule 1): flash it (3a or 3c), then cable its backhaul port to a backhaul port of the switch, then run section 4
+   (its checks need the cable).
    Never cable a node that is still on old firmware to the switch (rule 8). The RT3200 that used to be the hub is flashed like the others.
 3. **House CF-EW72** (3d): flash it, then cable `eth0` to switch port 13 and remove its injector. Confirm it is powered and in `batctl o` on the R4S.
 4. **Barn.** Bring the EA8300 to the bench: it needs the two-stage migration (3b) and its socket mapping confirmed, which should not be done for

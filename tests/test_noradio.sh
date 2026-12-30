@@ -11,7 +11,9 @@ case "$*" in
   "get wireless.mesh0.mesh_id") [ "$RADIO" = 1 ] && { echo MyMesh; exit 0; }; echo "uci: Entry not found" >&2; exit 1;;
 esac; exit 0'
 mkstub "$TMP/bin" wifi 'echo "wifi $*" >> "$LOG"'
-mkstub "$TMP/bin" ssh 'echo "ssh $*" >> "$LOG"'
+# stub ssh: logs; answers the two "what is the name" questions as a radio node would (nothing when SSH_EMPTY=1)
+mkstub "$TMP/bin" ssh 'echo "ssh $*" >> "$LOG"
+case "$*" in *"uci get wireless.ap_2g_1.ssid"*) [ -n "$SSH_EMPTY" ] || echo FarmWifi;; *"uci get wireless.mesh0.mesh_id"*) [ -n "$SSH_EMPTY" ] || echo FarmMesh;; esac'
 mkstub "$TMP/bin" sleep 'exit 0'
 # the scripts ask these helpers who they are; make this host "just a node" or "the hub" on demand
 S2="$TMP/script"; cp -r "$SC" "$S2"
@@ -22,11 +24,18 @@ check "hasradio.sh says no without a wifi-device" sh -c "RADIO=0 sh '$S2/hasradi
 check "hasradio.sh says yes with a wifi-device"   env RADIO=1 sh "$S2/hasradio.sh"
 
 export FAKE_IP=192.168.2.7
-for s in getapssid.sh getmeshname.sh; do
-  RADIO=0; check "$s exits 0 without a radio" run $s
-  check "$s prints 'no radio'" grep -qx "no radio" "$TMP/out"
-  refute "$s prints no uci error" test -s "$TMP/err"
-done
+# On a node without a radio these two feed the monitor tab's name fields, and whatever is in the field is
+# pushed to every node when the owner changes only the password. So they must print the REAL name.
+export SSH_EMPTY=
+RADIO=0; check "getapssid.sh exits 0 without a radio" run getapssid.sh
+check  "getapssid.sh without a radio prints the name a radio node uses" grep -qx FarmWifi "$TMP/out"
+RADIO=0; check "getmeshname.sh exits 0 without a radio" run getmeshname.sh
+check  "getmeshname.sh without a radio prints the mesh name a radio node uses" grep -qx FarmMesh "$TMP/out"
+SSH_EMPTY=1
+RADIO=0; run getapssid.sh;   check "getapssid.sh falls back to the built-in name when no node answers" grep -qx HaasMeshWifi "$TMP/out"
+RADIO=0; run getmeshname.sh; check "getmeshname.sh falls back to HaasMesh when no node answers" grep -qx HaasMesh "$TMP/out"
+for s in getapssid.sh getmeshname.sh; do RADIO=0; run $s; refute "$s never prints a placeholder such as 'no radio'" grep -qi "no radio" "$TMP/out"; refute "$s prints no error" test -s "$TMP/err"; done
+SSH_EMPTY=
 RADIO=1; run getapssid.sh;  check "getapssid.sh still prints the SSID with a radio" grep -qx MySsid "$TMP/out"
 RADIO=1; run getmeshname.sh; check "getmeshname.sh still prints the mesh name with a radio" grep -qx MyMesh "$TMP/out"
 
@@ -53,6 +62,18 @@ check "setapssidpw.sh (hub) guards the remote command" grep -q "^ssh 192.168.2.2
 check "setapssidpw.sh (hub) reaches the hub itself too" grep -q "^ssh 192.168.2.1 /root/script/hasradio.sh || exit 0; " "$LOG"
 RADIO=0; run setmeshssidpw.sh NewMesh password123
 check "setmeshssidpw.sh (hub) guards the remote command" grep -q "^ssh 192.168.2.2 /root/script/hasradio.sh || exit 0; uci set wireless.mesh0.mesh_id=" "$LOG"
+
+# a name field that is empty or holds a placeholder must never be pushed to the nodes
+for bad in "" "no radio"; do
+  RADIO=1; export FAKE_IP=192.168.2.1
+  refute "setapssidpw.sh refuses the name '$bad'" run setapssidpw.sh "$bad" password123
+  refute "setapssidpw.sh with the name '$bad' contacts no node" grep -q "^ssh" "$LOG"
+  refute "setmeshssidpw.sh refuses the name '$bad'" run setmeshssidpw.sh "$bad" password123
+  refute "setmeshssidpw.sh with the name '$bad' contacts no node" grep -q "^ssh" "$LOG"
+done
+refute "setpasswds.sh no longer overwrites a node's authorized_keys" grep -q "tee /etc/dropbear/authorized_keys" "$SC/setpasswds.sh"
+check  "setpasswds.sh adds the hub key to a node's authorized_keys" grep -q ">> /etc/dropbear/authorized_keys" "$SC/setpasswds.sh"
+check  "alfredinfo.sh only calls iwinfo where it exists" grep -q "command -v iwinfo" "$SC/alfredinfo.sh"
 
 # flashled.sh against a fake /sys
 fakesys() { R="$TMP/sys.$1"; rm -rf "$R"; mkdir -p "$R/sys/firmware/devicetree/base" "$R/sys/class/leds/$3"; printf '%s' "$2" > "$R/sys/firmware/devicetree/base/model"; echo default-on > "$R/sys/class/leds/$3/trigger"; echo 1 > "$R/sys/class/leds/$3/brightness"; }

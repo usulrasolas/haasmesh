@@ -1,2 +1,12 @@
-sh "$(dirname "$0")/hasradio.sh" || { echo "no radio"; exit 0; }
-uci get wireless.ap_2g_1.ssid
+# Prints the Wi-Fi name of the mesh. The monitor tab shows it in a field and sends that field back
+# when only the password is changed, so this must always be the real name.
+D=$(dirname "$0")
+if sh "$D/hasradio.sh"; then uci get wireless.ap_2g_1.ssid; exit; fi
+# no radio here (the R4S hub): ask the radio nodes, then fall back to the name the image was built with
+me=$(sh "$D/myip.sh")
+for n in $(sh "$D/nodes.sh"); do
+  [ "$n" = "$me" ] && continue
+  s=$(ssh -o BatchMode=yes -o ConnectTimeout=3 "$n" "uci get wireless.ap_2g_1.ssid" 2>/dev/null)
+  [ -n "$s" ] && { printf '%s\n' "$s"; exit 0; }
+done
+sh "$D/apssid.sh"

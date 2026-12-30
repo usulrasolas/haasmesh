@@ -1,0 +1,8 @@
+! Ubiquiti EdgeSwitch 48: management address, part 2 of 2. Paste AFTER switch/edgeswitch-48.cli
+! and after you have read its "show" output. Serial console only.
+! Moves the switch's own address to VLAN 10 at 192.168.2.250 and saves everything.
+! Afterwards the switch is reached from a LAN port (17-48). Lines starting with "!" are comments.
+network protocol none
+network parms 192.168.2.250 255.255.255.0 192.168.2.1
+network mgmt_vlan 10
+write memory confirm

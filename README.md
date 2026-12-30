@@ -79,7 +79,7 @@ There are two kinds of image:
 If `make` reports the CF-EW72 image is too big, see the comment in `etc/config/diffconfig_ew72`.
 
 NanoPi R4S: its image is `bin/targets/rockchip/armv8/*-friendlyarm_nanopi-r4s-squashfs-sysupgrade.img.gz`, written to an SD card (RUNBOOK.md section 3e), not installed
-with `sysupgrade`. It needs no secrets file (no radio, so no Wi-Fi keys inside). OpenWrt's bootloader for this board only starts the 4 GB (LPDDR4) model, so
+with `sysupgrade`. It builds without a secrets file (no radio, so no Wi-Fi keys), but a local R4S image holds the mesh-management private key described above: never upload it. OpenWrt's bootloader for this board only starts the 4 GB (LPDDR4) model, so
 `setupnodebuild.sh r4s` copies `buildpatch/r4s/` into the tree: a bootloader patch for the 1 GB (DDR3) model. An image built that way starts **only** the 1 GB model,
 and it has to be built from source (the official ImageBuilder ships the unpatched bootloader). The patch stays in the tree afterwards; it only affects R4S images.
 

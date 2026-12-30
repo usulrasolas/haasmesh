@@ -121,9 +121,10 @@ Do this before anything is flashed. It tells you what each unit runs and proves 
    Write on each unit: its room, its model, its old address, and the image it will get (`rt3200`, `rt3200mesh`, `luma`, `lumamesh`, `ea8300`, `ew72`).
    **What yours showed (30 December 2026).** The full table is in `docs/handoff/README.md`. In short:
    - RT3200s, snapshot r17341 (2021): `.1` mud/server room (the old hub), `.2` living room, `.3` washroom. All cabled.
-   - EA8300s, 19.07: `.5` and `.6`, one per outbuilding, both reaching the house by radio at 220-255 of 255. `.6` took its address late:
+   - EA8300s, 19.07: `.5` in the garage/shed and `.6` in the barn, both reaching the house by radio at 220-255 of 255. `.6` took its address late:
      before that it showed in `batctl o` only as a bare MAC address.
-   - CF-EW72s: only `.8` is on the mesh, cabled to `.5`. **The house one and the one that belongs with `.6` are absent**, probably without power.
+   - CF-EW72s: only `.8` (garage/shed roof) is on the mesh, cabled to `.5`. **The house roof one and the barn one are absent**, probably without power.
+     The good news in that: the garage/shed roof unit can be flashed from the ground through `.5`, and the barn one is within reach.
    - Lumas, snapshot r14933 (2020): `.12` master bedroom (radio only), `.14` and `.15` cabled. They refuse the hub's key but accept their own
      root password (the one their web page takes). A fourth, #11, is unpowered and goes to the centre of the house on a cable.
    - Gateway: the R4S on FriendlyWrt at `192.168.2.251`. Its WAN port has a public address straight from the modem, so nothing clashes with
@@ -366,7 +367,7 @@ After this the unit is on layout 2.0, and later 25.12 updates use the normal sys
   (`lan1` or `lan2`) of the EA8300 there. **Flash the CF-EW72 before that cable goes in** (rule 8).
 - **Flash the other two indoors before mounting.** Power through the PoE injector into `eth0`; connect the laptop to `eth1`
   (the client port), because `eth0` is a batman port, not a bridge port.
-- **Two of the three were absent from the old mesh in December 2026** (the house one, and the one that belongs with the EA8300 at `.6`),
+- **Two of the three were absent from the old mesh in December 2026** (the house roof one, and the barn one that belongs with the EA8300 at `.6`),
   probably unpowered. Check the bottom end of each cable: injector plugged in and lit. Read the injector's label there: `48V` or `802.3af/at`
   means the EdgeSwitch can power the unit later; `24V` or `passive` means it keeps its own injector and must never go into a PoE switch port.
   A unit that powers up but does not join the old mesh within a few minutes has to come down and be flashed by cable.
@@ -493,8 +494,8 @@ Have ready: all images, every unit labelled with its image (section 1a), the ben
    Then unplug the cable between the two (rule 8) and bring the EA8300 to the bench: it needs the two-stage migration (3b) and its socket mapping
    confirmed, which should not be done for the first time in a barn. Label its backhaul sockets. Back at the barn, connect CF-EW72 `eth0` to the
    EA8300's backhaul socket. Check on the EA8300: `batctl o` lists the R4S, and a wired client reaches the internet.
-   If this building's CF-EW72 is not on the old mesh (the one belonging with `.6` was not), it cannot be flashed through the EA8300: power it
-   first (3d), or migrate the EA8300 alone and add the CF-EW72 later.
+   The barn CF-EW72 was not on the old mesh in December 2026, so it cannot be flashed through the EA8300 (`.6`) until it has power (3d).
+   It is not on a roof: if it stays dark, take it down, flash it by cable on the bench, and put it back.
 8. **Garage/shed.** The same, only after the barn works. Its CF-EW72 is on the roof, so flashing it through the old EA8300 first matters most here:
    if that flash is skipped, someone has to go up to it.
 9. Check on the R4S: `script/foreachnode.sh 'cat /proc/sys/kernel/hostname'` must print `MaxwellMesh_N` for every node without asking for a password.

@@ -228,7 +228,7 @@ The unit-by-unit table is in `docs/handoff/README.md`. What it means for this de
 |---|---|
 | RT3200s on snapshot r17341 (2021): `.1` mud/server room (old hub), `.2` living room, `.3` washroom | All three need the bootloader installer step before the new image. `.2` has no mesh role and is the one to try first. |
 | Lumas on snapshot r14933 (2020), no compat version; `.12` bedroom on radio, `.14` and `.15` cabled, #11 unpowered | Expect the forced flash path of runbook 3c. They take their own root password, not the hub's key. |
-| EA8300s at `.5` and `.6`, both on 19.07, both in service | Two-stage migration for both; no spare unit to rehearse on. |
-| Only one CF-EW72 (`.8`) on the mesh; the house one and the one for `.6` absent, probably unpowered | The outbuildings reach the house today through the RT3200s' radios at 220-255 of 255, so the house roof unit is an improvement, not a prerequisite. PoE type still unread. |
+| EA8300s at `.5` (garage/shed) and `.6` (barn), both on 19.07, both in service | Two-stage migration for both; no spare unit to rehearse on. |
+| Only one CF-EW72 (`.8`, garage/shed roof) on the mesh; the house roof one and the barn one absent, probably unpowered | The outbuildings reach the house today through the RT3200s' radios at 220-255 of 255, so the house roof unit is an improvement, not a prerequisite. PoE type still unread. |
 | The old mesh already runs on 5 GHz channel 149 | The channel plan changes nothing for the outbuilding links. |
 | R4S WAN holds a public address straight from the modem | No address clash; the R4S is the only firewall; expect a new public address after the card swap. |

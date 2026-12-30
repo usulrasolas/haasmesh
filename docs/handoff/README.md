@@ -19,13 +19,13 @@ Two agents help with the migration of the mesh to OpenWrt 25.12.7. Each starts f
 | `.1` (old hub) | RT3200, mud/server room | snapshot r17341 (2021) | it is the hub | `rt3200mesh` |
 | `.2` | RT3200, living room | snapshot r17341 | cable | `rt3200` |
 | `.3` | RT3200, washroom | snapshot r17341 | cable | `rt3200mesh` |
-| `.5` | EA8300 (outbuilding) | 19.07.4 | radio | `ea8300`, two-stage migration (runbook 3b) |
-| `.8` | CF-EW72 (same outbuilding) | snapshot | radio, cabled to `.5` | `ew72` |
+| `.5` | EA8300, garage/shed | 19.07.4 | radio | `ea8300`, two-stage migration (runbook 3b) |
+| `.8` | CF-EW72, garage/shed roof | snapshot | radio, cabled to `.5` | `ew72` |
 | `.12` | Luma, master bedroom, no cable | snapshot r14933 (2020) | radio | `lumamesh` |
 | `.14` | Luma, cabled (mesh socket = `eth0`) | snapshot r14933 | cable | `luma` |
 | `.15` | Luma, cabled (mesh socket = `eth1`) | snapshot r14933 | cable | `luma` |
-| `.6` | EA8300 (the other outbuilding; base MAC `00:23:03:80:d3:01`) | 19.07 (batman-adv 2019.2) | radio, 238 of 255 to the hub; no cabled neighbour | `ea8300`, two-stage migration (runbook 3b) |
-| none | two CF-EW72s: the house one and the one that belongs with `.6` | unknown | NOT on the mesh at all | `ew72`; cannot be flashed remotely until they are powered and reachable |
+| `.6` | EA8300, barn (base MAC `00:23:03:80:d3:01`) | 19.07 (batman-adv 2019.2) | radio, 238 of 255 to the hub; no cabled neighbour | `ea8300`, two-stage migration (runbook 3b) |
+| none | two CF-EW72s: the house roof one and the barn one (belongs with `.6`; not on a roof) | unknown | NOT on the mesh at all | `ew72`; cannot be flashed remotely until they are powered and reachable |
 | (off) | Luma "#11", for the centre of the house, cabled | unknown | not powered | `luma`; the first bench unit |
 
 The living-room RT3200 (`.2`) is the only one without a mesh role, so it is the RT3200 to bench first.
@@ -39,8 +39,8 @@ the legacy SSH options of runbook 1a (`$OLD`). Passwords are typed by the owner;
 - EA8300 two-stage migration and socket mapping; CF-EW72 PoE type (label not read yet: 802.3af/at or 24 V passive) and its `eth0` jack;
   the EdgeSwitch configuration; the 1 GB R4S booting the new image; the mixed-vendor mesh at 40 MHz.
 
-**Open items for the owner:** find out why two CF-EW72s (house, and the one with `.6`) are absent from the old mesh: power, cable or PoE;
-PoE label of the house CF-EW72; which outbuilding holds `.5`+`.8` and which holds `.6`.
+**Open items for the owner:** find out why two CF-EW72s (house roof, barn) are absent from the old mesh: power, cable or PoE;
+PoE label of the house CF-EW72.
 
 ## Rules for both agents
 1. One unit at a time. A fresh node comes up as `192.168.2.19`; two at once collide.

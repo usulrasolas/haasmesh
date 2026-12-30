@@ -34,9 +34,11 @@ modem -- eth0 [R4S] eth1 ==trunk== [EdgeSwitch 48 750W] ==trunk== [TL-SG1024DE]
                       barn:         CF-EW72 eth0 -- backhaul port [EA8300] client ports -- wired clients
                       garage/shed:  CF-EW72 eth0 -- backhaul port [EA8300] client ports -- wired clients
 ```
-Assumed **[verify with owner]**: the barn and garage/shed reach the house over the Wi-Fi mesh, not by cable. They need no VLANs and no
+The barn and garage/shed reach the house over the Wi-Fi mesh only **[owner]**. They need no VLANs and no
 different images: the EA8300's normal backhaul port (`lan1`/`lan2`, socket mapping still **[verify]**) connects straight to the CF-EW72's `eth0`,
 with that site's existing power for the CF-EW72.
+Later, not in this work: a garage-to-shed link through the existing oversized conduit **[owner]**. It would join backhaul ports at each end
+(the EA8300 has a second one), so the design does not change. Prefer fiber between buildings.
 | VLAN | Purpose | On the R4S |
 |---|---|---|
 | 10 | LAN: wired clients, switch management | `eth1.10`, port of `br-lan` |

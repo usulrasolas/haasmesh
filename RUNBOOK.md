@@ -190,6 +190,10 @@ The R4S is today's gateway, so testing its new card means a short internet outag
 no Wi-Fi until the cutover. Choose the bench units with that in mind: house units whose rooms can do without for a few days, and the EA8300 +
 CF-EW72 pair of ONE outbuilding (that building is offline until section 5 is done; the other outbuilding keeps working on the old mesh only
 as long as it can still reach an old house node). Only the R4S can go back, by putting its old card in.
+
+**Your bench units cost nothing, because they are off today:** the fourth Luma (in its box) and the EA8300 + CF-EW72 pair of the outbuilding that is
+switched off. Use the boxed Luma to learn what a Luma does after a 5+ second reset and how its flash goes, before touching the three
+that are in service and refuse the hub's login. Add one in-service RT3200 for the bootloader-installer step (3a) when you are ready to lose its room for a while.
 1. Set up the **EdgeSwitch** (section 1b) on the bench.
 2. Boot the **R4S** from the new card (section 3e) with its WAN on the modem and its LAN on switch port 1. It is the hub (`192.168.2.1`) at once.
    If it does not boot, put the old card back and stop: everything below needs a working hub.

@@ -11,7 +11,8 @@ Reflashing an existing mesh? Follow [RUNBOOK.md](RUNBOOK.md).
 
 Supported devices: `rt3200` (Belkin RT3200 / Linksys E8450 UBI), `luma` (Luma WRTQ-329ACN), `ea8300` (Linksys EA8300), `ew72` (COMFAST CF-EW72),
 `r4s` (FriendlyElec NanoPi R4S, **1 GB model only**: the wired gateway and hub; it has no radio),
-and `rt3200mesh`: the same RT3200 hardware, for the one unit that keeps the Wi-Fi mesh as fallback (see "Radio roles").
+plus two variants that keep the Wi-Fi mesh (see "Radio roles"): `rt3200mesh`, the same RT3200 hardware, for the one unit that keeps the mesh as fallback,
+and `lumamesh`, the same Luma hardware, for a Luma with no backhaul cable.
 The other `etc/config/*_<device>` files are from older releases and are not maintained for 25.12.
 
 Wired layout (every device can carry batman-adv backhaul over Ethernet):
@@ -33,12 +34,13 @@ Radio roles (so the mesh and the 5 GHz clients do not share one channel):
 | `ew72` | Mesh link only, channel 149, 40 MHz | Clients |
 | `ea8300` | Upper radio: mesh link only, channel 149, 40 MHz. Lower radio: clients, channel 36, 80 MHz | Clients |
 | `rt3200`, `luma` | Clients only, 40 MHz, on 36, 44 or 157. **No Wi-Fi mesh: these join over their backhaul cable only.** | Clients |
-| `rt3200mesh` | Mesh link + clients, channel 149, 40 MHz | Clients |
+| `rt3200mesh`, `lumamesh` | Mesh link + clients, channel 149, 40 MHz | Clients |
 
 2.4 GHz is 20 MHz everywhere. When a node joins, `script/setchannels.sh` gives it a 2.4 GHz channel (1, 6 or 11) and, on `rt3200` and `luma`, a 5 GHz
 client channel (36, 44 or 157) from its node number. If two neighbours end up on the same channel, run `script/setchannels.sh <5 GHz> <2.4 GHz>` on one of them
-(`-` leaves a band alone; a radio that carries the mesh is never re-channelled). Flash `rt3200mesh` onto the RT3200 that should keep the mesh, `rt3200` onto the others; both take the same release image later,
-and an update keeps each unit's own radio role.
+(`-` leaves a band alone; a radio that carries the mesh is never re-channelled). Flash `rt3200mesh` onto the RT3200 that should keep the mesh and `rt3200` onto the others;
+flash `lumamesh` onto a Luma that has no backhaul cable (it can only join over the mesh) and `luma` onto the cabled ones. A variant takes the same release image
+as its base later, and an update keeps each unit's own radio role.
 
 The R4S is always the hub (`192.168.2.1`: gateway, firewall, DHCP). One cable from its LAN socket to a managed switch carries the LAN (VLAN 10) and the
 backhaul (VLAN 20) apart from each other; a laptop cabled straight to that socket reaches it at `192.168.3.1`. The switch setup, the port map and the
@@ -80,7 +82,7 @@ sed 's#^\(src-git luci [^^]*\)\^.*#\1^1d5ca2b3b30b378cb4147f9c0cb4d827e5bf7473#'
 ./scripts/feeds update -a; ./scripts/feeds install -a
 git clone https://github.com/usulrasolas/haasmesh.git
 export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)   # ONE value for every device of this release
-haasmesh/script/setupnodebuild.sh rt3200         # or rt3200mesh | luma | ea8300 | ew72 | r4s
+haasmesh/script/setupnodebuild.sh rt3200         # or rt3200mesh | luma | lumamesh | ea8300 | ew72 | r4s
 make download; make -j$(nproc)
 ls bin/targets/*/*/*sysupgrade* bin/targets/*/*/*factory*   # the EA8300 first migration needs the factory image
 </pre>
@@ -89,7 +91,7 @@ There are two kinds of image:
 - **Local image** (the default): your real Wi-Fi keys are baked in. Use it for the first flash of a node. **Never upload it anywhere.** Anyone who gets the file can read the keys out of it.
 - **Release image** (`setupnodebuild.sh --publish <device>`): the key placeholders stay unfilled, so it is safe to publish. Nodes only ever install it with their own config kept (see "Updating nodes").
   Its built-in defaults have every radio switched off, because the placeholders are publicly known. So a factory reset of a node that runs a release image leaves Wi-Fi off; re-flash a local image by wire to recover.
-Two builds for the same board (`rt3200` and `rt3200mesh`) produce files with the same name: copy the first image away before building the second.
+Two builds for the same board (`rt3200` and `rt3200mesh`, `luma` and `lumamesh`) produce files with the same name: copy the first image away before building the second.
 `setupnodebuild.sh` builds the `files/` overlay (placeholders replaced by your secrets), assembles `.config` from
 `etc/config/diffconfig_common` + `diffconfig_<device>`, runs `make defconfig`, and stops with an error if OpenWrt dropped any requested option.
 If `make` reports the CF-EW72 image is too big, see the comment in `etc/config/diffconfig_ew72`.

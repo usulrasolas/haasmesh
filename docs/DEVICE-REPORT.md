@@ -27,7 +27,8 @@ Each device has a radio role, so the mesh link and the 5 GHz clients do not shar
 |---|---|---|
 | CF-EW72 x3 | **Mesh link only**, channel 149, 40 MHz. No 5 GHz clients. | Clients, 20 MHz |
 | EA8300 x2 | Upper radio: **mesh link only**, channel 149, 40 MHz. Lower radio: clients, channel 36, 80 MHz. | Clients, 20 MHz |
-| RT3200 x2 (`rt3200`), Luma | **Clients only**, 40 MHz, channel 36, 44 or 157. No Wi-Fi mesh. | Clients, 20 MHz |
+| RT3200 x2 (`rt3200`), cabled Lumas x2 or 3 (`luma`) | **Clients only**, 40 MHz, channel 36, 44 or 157. No Wi-Fi mesh. | Clients, 20 MHz |
+| Luma in the master bedroom, no cable (`lumamesh`) | Mesh link + clients on channel 149, 40 MHz. The mesh is its only link. | Clients, 20 MHz |
 | RT3200 in the server/mud room (`rt3200mesh`) | Mesh link + clients on channel 149, 40 MHz | Clients, 20 MHz |
 | R4S | no radio | no radio |
 
@@ -43,11 +44,12 @@ Each device has a radio role, so the mesh link and the 5 GHz clients do not shar
 None of these needs radar detection (DFS). Channels 149 to 161 are U-NII-3 and 36 to 48 are U-NII-1; both are allowed in the US, and the outdoor
 units use U-NII-3 only on 5 GHz. Country is set to US on every radio. Transmit power is not set: each radio runs at the lower of the regulatory limit and its own calibrated maximum.
 
-Channel assignment: when a node joins and takes its number N (`192.168.2.N`), it sets 2.4 GHz to 1, 6 or 11 and, on `rt3200` and Luma units, the
-5 GHz client channel to 36, 44 or 157, for N mod 3 = 0, 1, 2. `script/setchannels.sh` changes it by hand. With three clean 40 MHz client channels and
-three clean house units, each can have its own; with only three 2.4 GHz channels, some house units share one.
+Channel assignment: when a node joins and takes its number N (`192.168.2.N`), it sets 2.4 GHz to 1, 6 or 11 and, on `rt3200` and `luma` units, the
+5 GHz client channel to 36, 44 or 157, for N mod 3 = 0, 1, 2. `script/setchannels.sh` changes it by hand. There are three clean 40 MHz client channels
+for four or five cabled house units, so some share one; put units that share on different floors or ends of the house. The same holds for the three 2.4 GHz channels.
 
-What this costs: a wired house node whose cable fails is offline (no Wi-Fi fallback) unless it is the server/mud-room unit; the CF-EW72s serve
+What this costs: a wired house node whose cable fails is offline (no Wi-Fi fallback) unless it is the server/mud-room unit; the master-bedroom Luma
+depends on reaching the house CF-EW72 or the server/mud-room RT3200 by radio, and its clients share channel 149 with the mesh; the CF-EW72s serve
 clients on 2.4 GHz only; the outbuildings reach the house through the house CF-EW72 and the server/mud-room RT3200, so if both are down they lose it.
 The mesh links are 40 MHz wide: the CF-EW72's Ethernet side is 100 Mbit/s, so little is lost, and the narrower channel carries further.
 
@@ -92,13 +94,14 @@ is off (`mesh_fwding 0`) because batman-adv does the routing. Peers weaker than 
 | `wan` | Leave empty. With a cable and no hub in reach, the unit would make itself a second hub. |
 | Wired speed | 1 Gbit/s |
 
-### 3.3 Luma WRTQ-329ACN: one or more units, house.
+### 3.3 Luma WRTQ-329ACN: three or four units, house. Two or three cabled (`luma`), one in the master bedroom without a cable (`lumamesh`).
 | | |
 |---|---|
-| Build name / target | `luma` / `ipq40xx/generic`, profile `luma_wrtq-329acn`, board name `luma,wrtq-329acn` |
+| Build names / target | `luma` and `lumamesh` (same packages and ports, different radio role; one release image serves both) / `ipq40xx/generic`, profile `luma_wrtq-329acn`, board name `luma,wrtq-329acn` |
 | Installed by | `sysupgrade -n`; from firmware older than the switch-driver change, once with `-F -n` after the runbook's three checks |
 | 2.4 GHz radio | Wi-Fi 4, 20 MHz, channel 1, 6 or 11: client access point |
-| 5 GHz radio | Wi-Fi 5 (802.11ac), VHT40, channel 36, 44 or 157: client access point only. No Wi-Fi mesh: joins and works over its cable only. |
+| 5 GHz radio, `luma` | Wi-Fi 5 (802.11ac), VHT40, channel 36, 44 or 157: client access point only. No Wi-Fi mesh: joins and works over its cable only. |
+| 5 GHz radio, `lumamesh` | Wi-Fi 5, VHT40, channel 149: mesh link + client access point. Joins and works over the mesh only. |
 | `lan`, `wan` sockets | Both are batman-adv backhaul, MTU 1560. One of them to an EdgeSwitch backhaul port. No wired client port. |
 | First contact | Over Wi-Fi, since it has no client port: join `HaasMeshNewNode` |
 | LED ring | Driven over I2C by the scripts (spinning purple while searching, dim blue/purple when joined) |
@@ -133,7 +136,7 @@ is off (`mesh_fwding 0`) because batman-adv does the routing. Peers weaker than 
 | Area | Setting |
 |---|---|
 | Client Wi-Fi | WPA2-Personal (AES), 802.11r fast roaming, one passphrase (`AP_KEY`) for the whole mesh |
-| Mesh Wi-Fi | 802.11s with SAE, separate passphrase (`MESH_KEY`), on the CF-EW72s, the EA8300s and the `rt3200mesh` unit only |
+| Mesh Wi-Fi | 802.11s with SAE, separate passphrase (`MESH_KEY`), on the CF-EW72s, the EA8300s and the `rt3200mesh` and `lumamesh` units only |
 | Wired backhaul | Not encrypted, not authenticated; isolated by VLAN 20 and by cabling |
 | Wi-Fi keys in images | In local images only. Release (`--publish`) images hold placeholders and ship with every radio switched off. |
 | Root login | SSH (dropbear, port 22), password and key login both allowed. Password: your `ROOT_PW` preset (stored as a SHA-512 hash), else none until you set one. Keys: your `SSH_PUBKEY` preset and the mesh-management key (local images; kept across updates, gone after a factory reset on a release image). |
@@ -172,6 +175,7 @@ Test builds made on 30 Dec 2026 with dummy keys and every preset set, from the f
 | RT3200 | `...-mediatek-mt7622-linksys_e8450-ubi-squashfs-sysupgrade.itb` | 15.6 MiB | 128 MB NAND | same |
 | RT3200, `rt3200mesh` build | same file name as above | 15.6 MiB | 128 MB NAND | same |
 | Luma | `...-ipq40xx-generic-luma_wrtq-329acn-squashfs-sysupgrade.bin` | 14.5 MiB | 128 MB NAND | same |
+| Luma, `lumamesh` build | same file name as above | 14.5 MiB | 128 MB NAND | same |
 | EA8300 | `...-linksys_ea8300-squashfs-sysupgrade.bin` and `...-squashfs-factory.bin` (first migration) | 12.4 MiB / 15.3 MiB | 256 MB NAND | same |
 | R4S | `...-rockchip-armv8-friendlyarm_nanopi-r4s-squashfs-sysupgrade.img.gz` | 14.5 MiB | SD card | full source build with the patched bootloader |
 
@@ -180,7 +184,7 @@ The ImageBuilder images use OpenWrt's released packages, so they show that the p
 ## 8. What was verified here, and what only hardware can show
 | Verified without hardware | How |
 |---|---|
-| Every requested package survives `make defconfig`, all six build names, local and release builds (`--publish rt3200mesh` is refused by design) | real v25.12.7 tree with feeds at the pins |
+| Every requested package survives `make defconfig`, all seven build names, local and release builds (`--publish` of the two mesh variants is refused by design) | real v25.12.7 tree with feeds at the pins |
 | Radio roles: each build's wireless file read by the real `uci` shows the planned radios, channels, widths and mesh interfaces; `setchannels.sh` run against them with the real `uci` moves only the channels it should, and never a radio that carries the mesh | emulated run; unit tests |
 | Images build and fit | table above |
 | R4S network config is valid for OpenWrt's network manager; MTU and MAC handling; first-boot script | read against the netifd and OpenWrt sources by an independent reviewer; unit tests |
@@ -188,7 +192,7 @@ The ImageBuilder images use OpenWrt's released packages, so they show that the p
 | The R4S bootloader really is built for DDR3 | built tree: `# CONFIG_RAM_ROCKCHIP_LPDDR4 is not set`, memory setup `rk3399-sdram-ddr3-1866` |
 | R4S image contents: no wireless config, both first-boot scripts, key files mode 600, no plain password, LuCI at the pinned commit, LED `red:power` | built root filesystem and device tree inspected |
 | R4S first-boot scripts with the image's own `uci` and `jsonfilter` (run under emulation): MACs, MTUs, hub DHCP range, hostname, firewall zone, root password hash and time zone all set; a second run changes nothing | emulated run against the built image |
-| The network files of all five devices and the wireless files of the five radio builds parse with the real `uci` | same |
+| The network files of all five devices and the wireless files of the six radio builds parse with the real `uci` | same |
 | Port names, radio paths and band limits of all devices | OpenWrt device trees |
 | Every device's Ethernet driver accepts MTU 1560 | kernel and OpenWrt driver sources |
 | Signed updates: each board takes only its own image; replay, wrong key, wrong board refused | end-to-end test with real `usign` |
@@ -208,5 +212,6 @@ The ImageBuilder images use OpenWrt's released packages, so they show that the p
 | RT3200 units are on the UBI layout with a new enough bootloader | `sysupgrade` refuses; run the UBI installer first | runbook 3a |
 | Luma first upgrade, LED ring | see runbook 3c | runbook 3c |
 | **Mesh at 40 MHz with SAE between the RT3200 (MediaTek, HE40) and the CF-EW72 / EA8300 (Qualcomm `ath10k-ct`, VHT40), and a mesh-only radio on `ath10k-ct`** (the settings are valid per the OpenWrt and kernel sources; no hardware has shown it) | no mesh link, so the outbuildings have no path | runbook 2, step 6 |
+| The master-bedroom Luma is in range of a mesh radio in the house | that Luma cannot join | runbook 3c |
 | Wi-Fi link quality from the house to the barn and the garage/shed | slow or no link to that building | after cutover |
 | Throughput of the R4S above MTU 1500 (two offload features are off) | lower peak speed | runbook 4, `iperf3` |

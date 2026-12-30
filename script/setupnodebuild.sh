@@ -3,7 +3,7 @@
 #
 #   cd openwrt
 #   export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)      # ONE value for every device of a release
-#   haasmesh/script/setupnodebuild.sh [--publish] <rt3200|rt3200mesh|luma|ea8300|ew72|r4s>
+#   haasmesh/script/setupnodebuild.sh [--publish] <rt3200|rt3200mesh|luma|lumamesh|ea8300|ew72|r4s>
 #   make -j$(nproc)                               # with --publish: make -j$(nproc) EXTRA_IMAGE_NAME=release
 #
 # Two kinds of image:
@@ -33,7 +33,7 @@
 #                     haasmesh/buildpatch/<dev>/ is copied over the OpenWrt tree (source patches)
 set -e
 H=haasmesh
-COMMON_DEVICES="rt3200 rt3200mesh luma ea8300 ew72 r4s"
+COMMON_DEVICES="rt3200 rt3200mesh luma lumamesh ea8300 ew72 r4s"
 WIRED_HUB_DEVICES="r4s"
 # LuCI feed commit this repo was reviewed against (security fixes newer than the v25.12.7 pin)
 LUCI_PIN=${HAASMESH_LUCI_PIN:-1d5ca2b3b30b378cb4147f9c0cb4d827e5bf7473}
@@ -46,8 +46,9 @@ dev=$1
 [ -d "$H/etc/config" ] || die "run from the openwrt directory that contains $H/"
 # A build name can be a variant of a device: same hardware, packages and ports, different radio role.
 #   rt3200mesh = the one RT3200 that keeps the Wi-Fi mesh (wireless_rt3200mesh); everything else from rt3200.
+#   lumamesh   = a Luma with no backhaul cable, which can only join over the Wi-Fi mesh; everything else from luma.
 base=$dev
-case "$dev" in rt3200mesh) base=rt3200;; esac
+case "$dev" in rt3200mesh) base=rt3200;; lumamesh) base=luma;; esac
 if [ $publish -eq 1 ] && [ "$base" != "$dev" ]; then
   die "there is one release image per board: use --publish $base (an update keeps each unit's own wireless config, so a $dev unit stays one)"
 fi

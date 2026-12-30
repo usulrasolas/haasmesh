@@ -1,6 +1,6 @@
 # Reflash runbook: whole mesh to OpenWrt 25.12.7
 
-Your fleet: NanoPi R4S (1 GB model; gateway, firewall and hub at the rack), 3x Belkin RT3200 (house), 1+ Luma (house), 3x CF-EW72 outdoor
+Your fleet: NanoPi R4S (1 GB model; gateway, firewall and hub at the rack), 3x Belkin RT3200 (house), 3 or 4 Lumas (house: two or three cabled, one in the master bedroom with no cable), 3x CF-EW72 outdoor
 (one at the house, one each at the barn and the garage/shed), 2x Linksys EA8300 (one each at the barn and the garage/shed, cabled to the CF-EW72 there).
 Rack switches: Ubiquiti EdgeSwitch 48 750W (core), TP-Link TL-SG1024DE (optional expansion), TL-SG1016 (unmanaged, LAN only).
 The barn and the garage/shed reach the house over the Wi-Fi mesh only.
@@ -24,7 +24,8 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
    **Wi-Fi off** (release images hold no real keys), no root password and none of your SSH keys: reach it by wire and re-flash a local image with
    `sysupgrade -n`. It is at `192.168.2.19` on a client port with no backhaul cable; with a backhaul cable it rejoins the hub and takes a free `.2`-`.17` address.
    The R4S is a special case: see the end of section 3e. So is the server/mud-room RT3200: after a reset it must be re-flashed with the
-   `rt3200mesh` local image specifically, or it comes back without its mesh radio role.
+   `rt3200mesh` local image specifically, or it comes back without its mesh radio role. The same holds for the master-bedroom Luma and `lumamesh`;
+   without its mesh role that Luma cannot join at all.
 
 8. **Never cable an old-firmware node to a new one, or to a backhaul switch port.** Wired mesh links have no password: the cable would join the
    old and the new mesh, with two hubs and overlapping addresses. Flash first, cable second.
@@ -35,8 +36,10 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
     into the switch's LAN ports or into a node's client ports.
 
 12. **Keep the house CF-EW72 and the server/mud-room RT3200 cabled to the switch.** They are the only bridges between the wired side and the Wi-Fi
-    mesh: the R4S has no radio, and the other house nodes no longer run the mesh on their radios. If both are down, the barn and the garage/shed lose the house.
+    mesh: the R4S has no radio, and the other house nodes no longer run the mesh on their radios. If both are down, the barn, the garage/shed and the master-bedroom Luma lose the house.
 13. **A wired house node (`rt3200`, `luma`) has no Wi-Fi fallback.** It joins and works over its backhaul cable only; if the cable fails it is offline until fixed.
+14. **The master-bedroom Luma (`lumamesh`) has no cable: the Wi-Fi mesh is its only link.** It must be in range of a mesh radio in the house
+    (the house CF-EW72 or the server/mud-room RT3200). Flashing it with the plain `luma` image would leave it unable to join.
 
 ## 1. Prepare (once, on your build machine)
 1. Secrets file (outside the repo): see README, "Building images". **Pick new keys.** The old ones are in git history.
@@ -46,10 +49,11 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
    `usign -G -c "haasmesh firmware" -s firmware.sec -p firmware.pub`, keep `firmware.sec` private,
    put `firmware.pub` at `etc/haasmesh/firmware.pub` in the repo and **commit it before you build any image**
    (an image only trusts the key that was in the repo when it was built).
-3. Build the six LOCAL images for the first flash (README has the exact commands). The build names are `rt3200`, `rt3200mesh`, `luma`, `ea8300`, `ew72`, `r4s`.
+3. Build the seven LOCAL images for the first flash (README has the exact commands). The build names are `rt3200`, `rt3200mesh`, `luma`, `lumamesh`, `ea8300`, `ew72`, `r4s`.
    - `rt3200mesh` is for the one RT3200 in the server/mud room; `rt3200` is for the other two. Both builds write a file with the same name, so copy
      the first image away (for example to `rt3200mesh-sysupgrade.itb`) before building the second, and label the unit.
-   - `export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)` once, and use the same value for all six builds.
+   - `lumamesh` is for the Luma in the master bedroom (no cable); `luma` is for the cabled Lumas. Same file name again: copy and label.
+   - `export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)` once, and use the same value for all seven builds.
    - The `r4s` image goes onto an SD card (section 3e). It has no Wi-Fi keys but does hold the mesh-management private key: keep it as private as the others.
    - Run `make` once per device. Re-run `setupnodebuild.sh <device>` before each build (it resets `files/` and `.config`).
    - **CF-EW72:** if the build says the image is too big, drop the packages named in `etc/config/diffconfig_ew72`, rebuild.
@@ -127,6 +131,7 @@ The R4S is today's gateway, so testing its new card means a short internet outag
    Then pull the CF-EW72's cable and `ping 192.168.2.1` from it: the answer now comes over `mesh0` alone.
    This is the first time an RT3200 (MediaTek radio) meshes with the CF-EW72 and EA8300 (Qualcomm radios, `ath10k-ct` driver) at 40 MHz with
    SAE, and the CF-EW72 and EA8300 mesh radios carry nothing else, so if peers never reach `ESTAB`, stop and tell me **[unverified]**.
+   Do the same with a Luma flashed as `lumamesh` and left without a cable: it must join (an address in `.2`-`.17`) over the mesh alone.
    With the `AP_SSID` preset, bench nodes broadcast your real Wi-Fi name as soon as they join. If the old mesh is still running nearby under the
    same name, phones may hop onto the bench: build the bench images without `AP_SSID`, or keep the bench short.
 7. To go back to the old setup for now: power off the bench nodes, put the old card back in the R4S.
@@ -231,7 +236,12 @@ After this the unit is on layout 2.0, and later 25.12 updates use the normal sys
   says the device is "not supported by this image" with "Image version mismatch ... force required" (swconfig to DSA), and these three checks apply before `-F -n`
   (board name exactly `luma,wrtq-329acn`, the `luma_wrtq-329acn` image, nothing else in the message) **[unverified on a real unit]**.
 - The unit that rejected its password needs a 5+ second reset first.
-- Its Wi-Fi is for clients only. It joins the hub through a backhaul cable, so cable it to a backhaul port of the switch before expecting an address other than `.19`.
+- **Which image:** `luma` on a Luma that has a backhaul cable to the switch; `lumamesh` on the master-bedroom Luma, which has none.
+- With `luma`, its Wi-Fi is for clients only. It joins the hub through a backhaul cable, so cable it to a backhaul port of the switch before expecting an address other than `.19`.
+- With `lumamesh`, its 5 GHz radio carries the mesh and clients together on channel 149, and the mesh is its only way to the hub. Before relying on it,
+  check in place: `iw dev mesh0 station dump | grep -E "Station|signal avg|mesh plink"` must show at least one peer in `ESTAB` with a signal better
+  than about -70 dBm (peers weaker than -75 dBm are refused). If it shows none, the room is out of range of the house CF-EW72 and the
+  server/mud-room RT3200: tell me, and the nearest cabled node can be given the mesh role instead of a clean channel.
 - The LED ring is controlled by `i2cset`; if it stays dark after boot, check `i2cdetect -y 2` **[unverified]**.
 
 ### 3d. COMFAST CF-EW72 (`comfast,cf-ew72`)
@@ -294,7 +304,7 @@ The whole of 3e is **[unverified on a real unit]**: the image builds, but only y
 ```bash
 cat /tmp/sysinfo/board_name; grep DISTRIB_RELEASE /etc/openwrt_release     # expect 25.12.7
 passwd                                                                     # only if you built without ROOT_PW: set a root password right away
-ip -br link                                                                # ports present; mesh0 on ew72, ea8300 and rt3200mesh only
+ip -br link                                                                # ports present; mesh0 on ew72, ea8300, rt3200mesh and lumamesh only
 batctl if                                                                  # the backhaul ports, plus mesh0 where the device has one
 batctl o | head                                                            # originators = other nodes visible
 uci show network | grep -E "bat_eth|macaddr"                               # backhaul MACs start with 00:
@@ -307,8 +317,8 @@ Pass: model matches, `batctl o` shows at least one other node, backhaul ports in
 |---|---|---|
 | CF-EW72 | `mesh0` only, channel 149, 40 MHz | access point, 20 MHz |
 | EA8300 | upper radio: `mesh0` only, channel 149, 40 MHz; lower radio: access point, channel 36, 80 MHz | access point, 20 MHz |
-| RT3200 with `rt3200`, Luma | access point only, 40 MHz, channel 36, 44 or 157 | access point, 20 MHz |
-| RT3200 with `rt3200mesh` | `mesh0` + access point, channel 149, 40 MHz | access point, 20 MHz |
+| RT3200 with `rt3200`, Luma with `luma` | access point only, 40 MHz, channel 36, 44 or 157 | access point, 20 MHz |
+| RT3200 with `rt3200mesh`, Luma with `lumamesh` | `mesh0` + access point, channel 149, 40 MHz | access point, 20 MHz |
 
 On a mesh unit, `iw dev mesh0 station dump | grep -E "Station|signal avg|tx bitrate"` lists its peers; the barn and garage/shed CF-EW72s should show
 the house CF-EW72, and may show the server/mud-room RT3200 if its signal is stronger than -75 dBm there.
@@ -316,7 +326,7 @@ the house CF-EW72, and may show the server/mud-room RT3200 if its signal is stro
 Channels are assigned when a node joins, from its number N in `192.168.2.N`: 2.4 GHz takes 1, 6, 11 and the 5 GHz client channel takes 36, 44, 157
 for N mod 3 = 0, 1, 2. Note them here, and if two units near each other share a channel, change one with
 `script/setchannels.sh <5 GHz> <2.4 GHz>` on that unit (`-` leaves a band alone). The 5 GHz choices are 36, 40, 44, 48, 157, 161, and only on
-`rt3200` and Luma units: a radio that carries the mesh is never re-channelled. `iwinfo` may show the other channel of a pair (40 for 36, and so on).
+`rt3200` and `luma` units: a radio that carries the mesh is never re-channelled. `iwinfo` may show the other channel of a pair (40 for 36, and so on).
 If more than 16 nodes ever join, the extra ones keep the starting channels (1 and 36).
 
 | Node (192.168.2.N) | Unit and room | 5 GHz clients | 2.4 GHz |
@@ -365,8 +375,9 @@ mesh (new keys, new firmware), which is why the bench island comes first.
 
 ## 6. If something goes wrong
 - **Does not boot:** hold reset 5+ seconds. If still dead, use the device's recovery method (U-Boot/TFTP or serial) **[unverified per device]**.
-- **Node reachable only at `192.168.2.19`:** it never found a parent. Check backhaul cables, then `batctl o`. An `rt3200` or Luma unit can only join by cable.
+- **Node reachable only at `192.168.2.19`:** it never found a parent. Check backhaul cables, then `batctl o`. An `rt3200` or `luma` unit can only join by cable; a `lumamesh` unit only over the mesh.
 - **A house node went offline:** its backhaul cable or switch port. Only the server/mud-room RT3200 falls back to the Wi-Fi mesh.
+- **The master-bedroom Luma went offline:** it lost its mesh peers. Check the house CF-EW72 and the server/mud-room RT3200 first.
 - **Dry-run complains:** stop. Do not force.
 - **Whole mesh down:** check the R4S first (3e, step 6). It works standalone: a laptop on a LAN port of the switch, or cabled straight to its LAN socket (`192.168.3.1`), must reach it.
 - **R4S dead:** put the old SD card back. The nodes keep their Wi-Fi up but have no gateway until an R4S with the new card is back.

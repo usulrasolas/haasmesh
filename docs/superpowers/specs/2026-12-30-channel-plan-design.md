@@ -13,6 +13,10 @@ airtime. The house is where the traffic is **[owner]**, and its nodes have wired
 - The EA8300s keep meshing, on one of their two 5 GHz radios **[owner]**. Hardware allows only the upper-band radio on channel 149.
 - The three CF-EW72s have reasonable line of sight to each other **[owner]**; they carry the house-to-outbuilding links.
 
+- Added after the merge **[owner]**: the house has three or four Lumas. Two or three are cabled; the one in the master bedroom is not. It gets a
+  `lumamesh` build (same hardware, mesh + clients on channel 149), the same way as `rt3200mesh`. With four or five cabled house units and
+  three clean 5 GHz client channels, some cabled units share a channel.
+
 ## Approaches considered
 | | Approach | Result |
 |---|---|---|

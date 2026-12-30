@@ -82,7 +82,7 @@ is off (`mesh_fwding 0`) because batman-adv does the routing. Peers weaker than 
 | LED | `red:power` is used by "flash LED"; WAN and LAN LEDs show link activity |
 | Factory reset | Returns to what the installed image holds: a complete hub on a local image; on a release image a hub without root password or mesh-management key (runbook 3e) |
 
-### 3.2 Belkin RT3200 / Linksys E8450 (UBI): three units, house. Two with `rt3200mesh` (server/mud room, washroom), one with `rt3200`.
+### 3.2 Belkin RT3200 / Linksys E8450 (UBI): three units, house. Two with `rt3200mesh` (server/mud room, washroom), one with `rt3200` (living room).
 | | |
 |---|---|
 | Build names / target | `rt3200` and `rt3200mesh` (same packages and ports, different radio role; one release image serves both) / `mediatek/mt7622`, profile `linksys_e8450-ubi`, board name `linksys,e8450-ubi` |
@@ -95,7 +95,7 @@ is off (`mesh_fwding 0`) because batman-adv does the routing. Peers weaker than 
 | `wan` | Leave empty. The R4S is the only gateway and hub. |
 | Wired speed | 1 Gbit/s |
 
-### 3.3 Luma WRTQ-329ACN: four units, house. Three cabled (`luma`), one in the master bedroom without a cable (`lumamesh`).
+### 3.3 Luma WRTQ-329ACN: four units, house. Three cabled (`luma`; one of them goes to the centre of the house), one in the master bedroom without a cable (`lumamesh`).
 | | |
 |---|---|
 | Build names / target | `luma` and `lumamesh` (same packages and ports, different radio role; one release image serves both) / `ipq40xx/generic`, profile `luma_wrtq-329acn`, board name `luma,wrtq-329acn` |
@@ -220,3 +220,15 @@ The ImageBuilder images use OpenWrt's released packages, so they show that the p
 | The master-bedroom Luma is in range of a mesh radio in the house | that Luma cannot join | runbook 3c |
 | Wi-Fi link quality from the house to the barn and the garage/shed | slow or no link to that building | after cutover |
 | Throughput of the R4S above MTU 1500 (two offload features are off) | lower peak speed | runbook 4, `iperf3` |
+
+## 9. The old mesh as found (30 December 2026)
+The unit-by-unit table is in `docs/handoff/README.md`. What it means for this design:
+
+| Finding | Consequence |
+|---|---|
+| RT3200s on snapshot r17341 (2021): `.1` mud/server room (old hub), `.2` living room, `.3` washroom | All three need the bootloader installer step before the new image. `.2` has no mesh role and is the one to try first. |
+| Lumas on snapshot r14933 (2020), no compat version; `.12` bedroom on radio, `.14` and `.15` cabled, #11 unpowered | Expect the forced flash path of runbook 3c. They take their own root password, not the hub's key. |
+| EA8300s at `.5` and `.6`, both on 19.07, both in service | Two-stage migration for both; no spare unit to rehearse on. |
+| Only one CF-EW72 (`.8`) on the mesh; the house one and the one for `.6` absent, probably unpowered | The outbuildings reach the house today through the RT3200s' radios at 220-255 of 255, so the house roof unit is an improvement, not a prerequisite. PoE type still unread. |
+| The old mesh already runs on 5 GHz channel 149 | The channel plan changes nothing for the outbuilding links. |
+| R4S WAN holds a public address straight from the modem | No address clash; the R4S is the only firewall; expect a new public address after the card swap. |

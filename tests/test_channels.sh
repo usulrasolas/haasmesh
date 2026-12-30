@@ -47,8 +47,13 @@ for d in ew72 ea8300; do t=$(fake_tree); run "$t" $d; refute "$d has no re-chann
 
 # ---- setchannels.sh
 S="$REPO/script/setchannels.sh"
-LOG="$TMP/uci.log"; export LOG HASR0
-mkstub "$TMP/bin" uci 'echo "$*" >> "$LOG"; case "$*" in "-q get wireless.radio0") [ -n "$HASR0" ] || exit 1;; esac; exit 0'
+LOG="$TMP/uci.log"; export LOG HASR0 R0BAND MESHDEV
+# stub uci: radio0 exists when HASR0 is set, its band is R0BAND (default 2g); mesh0 sits on radio MESHDEV (none when empty)
+mkstub "$TMP/bin" uci 'echo "$*" >> "$LOG"; case "$*" in
+  "-q get wireless.radio0") [ -n "$HASR0" ] || exit 1;;
+  "-q get wireless.radio0.band") [ -n "$HASR0" ] || exit 1; echo "${R0BAND:-2g}";;
+  "-q get wireless.mesh0.device") [ -n "$MESHDEV" ] || exit 1; echo "$MESHDEV";;
+esac; exit 0'
 mkstub "$TMP/bin" wifi 'echo "wifi $*" >> "$LOG"'
 P1="$TMP/plan"; mkdir -p "$P1"; echo radio1 > "$P1/chanplan5"; P0="$TMP/noplan"; mkdir -p "$P0"
 sc() { d=$1; shift; : > "$LOG"; HAASMESH_PRESET_DIR="$d" sh "$S" "$@" > "$TMP/out" 2>&1; }
@@ -73,7 +78,27 @@ refute "manual: '-' leaves 5 GHz alone" grep -q "radio1" "$LOG"
 refute "a 5 GHz channel on a fixed-plan device is refused" sc "$P0" 44 -
 refute "the refusal writes nothing" grep -q "^set " "$LOG"
 check  "2.4 GHz alone works on a fixed-plan device" sc "$P0" - 1 --no-reload
-for bad in "52 1" "36 12" "abc 1" "36 0" "auto" "auto x" "auto 0" "auto 18" ""; do
+# The release image for a board carries chanplan5 even onto the rt3200mesh unit (config kept, image files replaced).
+# A radio that carries the mesh must never be re-channelled, whatever the plan file says.
+MESHDEV=radio1
+sc "$P1" auto 5 --no-reload
+refute "auto never moves a 5 GHz radio that carries the mesh" grep -q "set wireless.radio1" "$LOG"
+check  "auto still sets 2.4 GHz on such a unit" grep -qxF "set wireless.radio0.channel=11" "$LOG"
+refute "a manual 5 GHz channel on a mesh radio is refused" sc "$P1" 157 -
+refute "that refusal writes nothing" grep -q "^set " "$LOG"
+MESHDEV=radio2; sc "$P1" auto 5 --no-reload
+check  "a mesh on another radio does not block the planned one" grep -qxF "set wireless.radio1.channel=157" "$LOG"
+MESHDEV=
+# radio0 is only given a 2.4 GHz channel when it is the 2.4 GHz radio
+R0BAND=5g; sc "$P1" auto 4 --no-reload
+refute "a 5 GHz radio0 (unmaintained devices) is not given a 2.4 GHz channel" grep -q "set wireless.radio0" "$LOG"
+R0BAND=
+for bad in "149 -" "153 -" "165 -"; do
+  refute "client channel '$bad' is refused (mesh channel, or no legal 40 MHz pair)" sc "$P1" $bad
+  refute "'$bad' writes nothing" grep -q "^set " "$LOG"
+done
+sc "$P1" auto 08 --no-reload; check "a leading zero is refused with the usage text, not a shell error" grep -q "usage" "$TMP/out"
+for bad in "52 1" "36 12" "abc 1" "36 0" "auto" "auto x" "auto 0" "auto 18" "auto 08" ""; do
   refute "bad arguments '$bad' are refused" sc "$P1" $bad
   refute "bad arguments '$bad' write nothing" grep -q "^set " "$LOG"
 done

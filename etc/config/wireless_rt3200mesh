@@ -1,6 +1,6 @@
 # The two Wi-Fi passphrases below are build-time placeholders, filled in by script/setupnodebuild.sh.
 # Belkin RT3200, build name rt3200mesh: the ONE unit that keeps the Wi-Fi mesh as fallback (server/mud room).
-# 5 GHz radio: mesh link + clients on channel 149, 40 MHz (all mesh radios use the same channel and width).
+# 5 GHz radio: mesh link + clients on channel 149, 40 MHz (every mesh radio uses the same channel and width).
 # 2.4 GHz and (where there is no mesh on it) the 5 GHz client channel are assigned from the node number when the
 # node joins (script/setchannels.sh); the channels here are only the starting values.
 

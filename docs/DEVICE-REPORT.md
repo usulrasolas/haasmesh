@@ -33,7 +33,7 @@ Each device has a radio role, so the mesh link and the 5 GHz clients do not shar
 
 | Channel | Frequencies | Used for |
 |---|---|---|
-| 149, 40 MHz | 149+153: 5735 to 5775 MHz, centre 5755 MHz | the mesh, on every mesh radio (peers must agree on channel and width) |
+| 149, 40 MHz | 149+153: 5735 to 5775 MHz, centre 5755 MHz | the mesh, on every mesh radio (peers need the same primary channel and compatible widths; one width everywhere keeps it simple) |
 | 157, 40 MHz | 157+161: 5775 to 5815 MHz, centre 5795 MHz | clients on one wired house node |
 | 36, 40 MHz | 36+40: 5170 to 5210 MHz, centre 5190 MHz | clients on one wired house node |
 | 44, 40 MHz | 44+48: 5210 to 5250 MHz, centre 5230 MHz | clients on one wired house node |
@@ -41,7 +41,7 @@ Each device has a radio role, so the mesh link and the 5 GHz clients do not shar
 | 2.4 GHz, 20 MHz | channels 1, 6, 11: 2412, 2437, 2462 MHz | clients everywhere |
 
 None of these needs radar detection (DFS). Channels 149 to 161 are U-NII-3 and 36 to 48 are U-NII-1; both are allowed in the US, and the outdoor
-units use U-NII-3 only on 5 GHz. Country is set to US on every radio. Transmit power is not set: the driver uses the legal maximum for the channel.
+units use U-NII-3 only on 5 GHz. Country is set to US on every radio. Transmit power is not set: each radio runs at the lower of the regulatory limit and its own calibrated maximum.
 
 Channel assignment: when a node joins and takes its number N (`192.168.2.N`), it sets 2.4 GHz to 1, 6 or 11 and, on `rt3200` and Luma units, the
 5 GHz client channel to 36, 44 or 157, for N mod 3 = 0, 1, 2. `script/setchannels.sh` changes it by hand. With three clean 40 MHz client channels and
@@ -181,7 +181,7 @@ The ImageBuilder images use OpenWrt's released packages, so they show that the p
 | Verified without hardware | How |
 |---|---|
 | Every requested package survives `make defconfig`, all six build names, local and release builds (`--publish rt3200mesh` is refused by design) | real v25.12.7 tree with feeds at the pins |
-| Radio roles: each build's wireless file read by the real `uci` shows the planned radios, channels, widths and mesh interfaces; `setchannels.sh` run against them with the real `uci` moves only the channels it should | emulated run |
+| Radio roles: each build's wireless file read by the real `uci` shows the planned radios, channels, widths and mesh interfaces; `setchannels.sh` run against them with the real `uci` moves only the channels it should, and never a radio that carries the mesh | emulated run; unit tests |
 | Images build and fit | table above |
 | R4S network config is valid for OpenWrt's network manager; MTU and MAC handling; first-boot script | read against the netifd and OpenWrt sources by an independent reviewer; unit tests |
 | Bootloader patch applies to U-Boot 2025.10 and matches the DDR3 sibling boards | reviewer; source build |
@@ -207,5 +207,6 @@ The ImageBuilder images use OpenWrt's released packages, so they show that the p
 | CF-EW72 accepts 802.3af/at from the switch | it does not power up; keep its injector | runbook 1b |
 | RT3200 units are on the UBI layout with a new enough bootloader | `sysupgrade` refuses; run the UBI installer first | runbook 3a |
 | Luma first upgrade, LED ring | see runbook 3c | runbook 3c |
+| **Mesh at 40 MHz with SAE between the RT3200 (MediaTek, HE40) and the CF-EW72 / EA8300 (Qualcomm `ath10k-ct`, VHT40), and a mesh-only radio on `ath10k-ct`** (the settings are valid per the OpenWrt and kernel sources; no hardware has shown it) | no mesh link, so the outbuildings have no path | runbook 2, step 6 |
 | Wi-Fi link quality from the house to the barn and the garage/shed | slow or no link to that building | after cutover |
 | Throughput of the R4S above MTU 1500 (two offload features are off) | lower peak speed | runbook 4, `iperf3` |

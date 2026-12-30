@@ -23,7 +23,8 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
    "Reset node(s) to factory state" in the monitor tab. On a node that has since self-updated to a release image, the reset also leaves
    **Wi-Fi off** (release images hold no real keys), no root password and none of your SSH keys: reach it by wire and re-flash a local image with
    `sysupgrade -n`. It is at `192.168.2.19` on a client port with no backhaul cable; with a backhaul cable it rejoins the hub and takes a free `.2`-`.17` address.
-   The R4S is a special case: see the end of section 3e.
+   The R4S is a special case: see the end of section 3e. So is the server/mud-room RT3200: after a reset it must be re-flashed with the
+   `rt3200mesh` local image specifically, or it comes back without its mesh radio role.
 
 8. **Never cable an old-firmware node to a new one, or to a backhaul switch port.** Wired mesh links have no password: the cable would join the
    old and the new mesh, with two hubs and overlapping addresses. Flash first, cable second.
@@ -121,9 +122,14 @@ The R4S is today's gateway, so testing its new card means a short internet outag
 4. Flash one **EA8300** (3b), one **Luma** (3c) and one **CF-EW72** (3d) the same way.
 5. Run the checks in section 4 on each, including the radio, large-packet and isolation checks.
    Then pull the EA8300's backhaul cable: within a minute or two it must still reach `192.168.2.1`, now over its own mesh radio.
+6. **Prove the one mesh link that mixes radio makes.** Flash the server/mud-room RT3200 with `rt3200mesh` and cable it. On the bench CF-EW72 run
+   `iw dev mesh0 station dump | grep -E "Station|mesh plink|tx bitrate"`: the RT3200 and the EA8300 must each show `mesh plink: ESTAB`.
+   Then pull the CF-EW72's cable and `ping 192.168.2.1` from it: the answer now comes over `mesh0` alone.
+   This is the first time an RT3200 (MediaTek radio) meshes with the CF-EW72 and EA8300 (Qualcomm radios, `ath10k-ct` driver) at 40 MHz with
+   SAE, and the CF-EW72 and EA8300 mesh radios carry nothing else, so if peers never reach `ESTAB`, stop and tell me **[unverified]**.
    With the `AP_SSID` preset, bench nodes broadcast your real Wi-Fi name as soon as they join. If the old mesh is still running nearby under the
    same name, phones may hop onto the bench: build the bench images without `AP_SSID`, or keep the bench short.
-6. To go back to the old setup for now: power off the bench nodes, put the old card back in the R4S.
+7. To go back to the old setup for now: power off the bench nodes, put the old card back in the R4S.
 
 Do not put bench nodes on the production switch until the old mesh is retired: a node on the same wire as old nodes
 joins the old batman mesh and can take a DHCP lease from the old hub **[unverified; expected from how batman-adv works]**.
@@ -305,11 +311,13 @@ Pass: model matches, `batctl o` shows at least one other node, backhaul ports in
 | RT3200 with `rt3200mesh` | `mesh0` + access point, channel 149, 40 MHz | access point, 20 MHz |
 
 On a mesh unit, `iw dev mesh0 station dump | grep -E "Station|signal avg|tx bitrate"` lists its peers; the barn and garage/shed CF-EW72s should show
-the house CF-EW72 and the server/mud-room RT3200 once those are up.
+the house CF-EW72, and may show the server/mud-room RT3200 if its signal is stronger than -75 dBm there.
 
 Channels are assigned when a node joins, from its number N in `192.168.2.N`: 2.4 GHz takes 1, 6, 11 and the 5 GHz client channel takes 36, 44, 157
 for N mod 3 = 0, 1, 2. Note them here, and if two units near each other share a channel, change one with
-`script/setchannels.sh <5 GHz> <2.4 GHz>` on that unit (`-` leaves a band alone; 5 GHz can only be changed on `rt3200` and Luma units).
+`script/setchannels.sh <5 GHz> <2.4 GHz>` on that unit (`-` leaves a band alone). The 5 GHz choices are 36, 40, 44, 48, 157, 161, and only on
+`rt3200` and Luma units: a radio that carries the mesh is never re-channelled. `iwinfo` may show the other channel of a pair (40 for 36, and so on).
+If more than 16 nodes ever join, the extra ones keep the starting channels (1 and 36).
 
 | Node (192.168.2.N) | Unit and room | 5 GHz clients | 2.4 GHz |
 |---|---|---|---|

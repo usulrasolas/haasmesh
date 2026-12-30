@@ -37,7 +37,7 @@ Radio roles (so the mesh and the 5 GHz clients do not share one channel):
 
 2.4 GHz is 20 MHz everywhere. When a node joins, `script/setchannels.sh` gives it a 2.4 GHz channel (1, 6 or 11) and, on `rt3200` and `luma`, a 5 GHz
 client channel (36, 44 or 157) from its node number. If two neighbours end up on the same channel, run `script/setchannels.sh <5 GHz> <2.4 GHz>` on one of them
-(`-` leaves a band alone). Flash `rt3200mesh` onto the RT3200 that should keep the mesh, `rt3200` onto the others; both take the same release image later,
+(`-` leaves a band alone; a radio that carries the mesh is never re-channelled). Flash `rt3200mesh` onto the RT3200 that should keep the mesh, `rt3200` onto the others; both take the same release image later,
 and an update keeps each unit's own radio role.
 
 The R4S is always the hub (`192.168.2.1`: gateway, firewall, DHCP). One cable from its LAN socket to a managed switch carries the LAN (VLAN 10) and the

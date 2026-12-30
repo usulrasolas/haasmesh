@@ -81,6 +81,12 @@
 - [ ] RUNBOOK: new section "Rack switches" (EdgeSwitch reset, firmware, password, per-port MTU 9216, VLAN 10/20, PVID, ingress filter, PoE mode per port, management VLAN last, `write memory`; port map and wiring rules from the spec; TL-SG1024DE and TL-SG1016 notes); new section "NanoPi R4S" (check `free -m` first, write a new SD card with `gunzip -c ... | dd`, keep the old card, first-boot checks, modem power cycle); section 2 bench island led by the R4S; section 5 cutover order with the barn and garage/shed steps and the "never cable old to new" rule; section 4 gains the MTU, large-ping, isolation and `iperf3` checks. Fleet line and hub statements corrected (hub = R4S).
 - [ ] Check every command in the new sections against the EdgeSwitch CLI reference text and the scripts. Commit.
 
+### Task 6b: Presets (added after the owner asked for nodes to be as pre-programmed as possible)
+**Files:** Modify `script/setupnodebuild.sh`, `script/lookforparent.sh`, `README.md`, `RUNBOOK.md`, `.gitignore`. Create `device/common/etc/uci-defaults/80-haasmesh-preset`, `script/apssid.sh`, `switch/edgeswitch-48.cli`, `tests/test_presets.sh`.
+
+- [ ] Failing tests: every preset lands in a local image as the spec's table says, with modes 600 for hash and keys and no plain password anywhere; the hub alone gets the private key; `--publish` images carry none; bad values are refused; the first-boot script sets a missing root password, never replaces one, ignores a malformed hash, and keeps a chosen time zone; the switch file has MTU, ingress filtering and PoE as designed.
+- [ ] Implement; run `sh tests/run.sh`; commit.
+
 ### Task 7: Build verification (no repo artifact)
 - [ ] In a real `v25.12.7` tree with feeds at the pins: `setupnodebuild.sh` for all five devices, local and `--publish`; expect "OK: .config ... has every requested option" ten times.
 - [ ] ImageBuilder 25.12.7 for all five targets with the `files/` overlay and the package list from the diffconfigs: images build; record sizes against each flash limit; in the R4S root filesystem confirm `eth0`/`eth1`, `red:power`, `kmod-r8169`, the uci-defaults file and no `/etc/config/wireless`.

@@ -33,6 +33,8 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
 
 ## 1. Prepare (once, on your build machine)
 1. Secrets file (outside the repo): see README, "Building images". **Pick new keys.** The old ones are in git history.
+   Add the optional presets there too (`ROOT_PW`, `SSH_PUBKEY`, `AP_SSID`, `TIMEZONE`): then every node comes up with its root password,
+   your SSH key, the real Wi-Fi name and the time zone already set, and the hub can command the nodes from the first boot.
 2. Signing key (not needed for the first flash, required for self-update later):
    `usign -G -c "haasmesh firmware" -s firmware.sec -p firmware.pub`, keep `firmware.sec` private,
    put `firmware.pub` at `etc/haasmesh/firmware.pub` in the repo and **commit it before you build any image**
@@ -78,49 +80,8 @@ VLAN membership alone does not keep LAN and backhaul apart.
    Passive mode puts 24 V on the cable whether or not the device wants it; the RT3200, EA8300, Luma and R4S are not built for that.
 3. Configure it from the serial console (RJ45 console port, 115200 baud) or over ssh. The commands below follow the EdgeSwitch CLI Command
    Reference; firmware versions differ a little, so read the result back with the `show` commands **[unverified on this unit]**.
-   ```
-   enable
-   vlan database
-   vlan 10
-   vlan 20
-   exit
-   configure
-   interface 0/1-0/2
-   mtu 9216
-   vlan participation include 10
-   vlan participation include 20
-   vlan participation exclude 1
-   vlan tagging 10
-   vlan tagging 20
-   vlan acceptframe vlanonly
-   vlan ingressfilter
-   poe opmode shutdown
-   exit
-   interface 0/3-0/16
-   mtu 9216
-   vlan pvid 20
-   vlan participation include 20
-   vlan participation exclude 1
-   vlan acceptframe admituntaggedonly
-   vlan ingressfilter
-   poe opmode shutdown
-   exit
-   interface 0/13
-   poe opmode auto
-   exit
-   interface 0/17-0/48
-   vlan pvid 10
-   vlan participation include 10
-   vlan participation exclude 1
-   vlan acceptframe admituntaggedonly
-   vlan ingressfilter
-   poe opmode shutdown
-   exit
-   exit
-   show vlan port all
-   show poe status all
-   show running-config
-   ```
+   The ready-to-paste commands for the port map above are in `switch/edgeswitch-48.cli`. Paste everything up to the `show` lines, read the
+   output of `show vlan port all` and `show poe status all`, then go on to step 4.
 4. **Management last, or you lock yourself out.** These three lines move the switch's own address to VLAN 10; a session over the network drops
    the moment they take effect. Run them from the serial console, or accept the drop and reconnect from a LAN port (17-48):
    ```
@@ -176,7 +137,8 @@ sudo apt install openssh-client network-manager
 - **Every freshly flashed node is `192.168.2.19` with a new SSH host key.** The second time you connect, `ssh` refuses with "REMOTE HOST IDENTIFICATION HAS CHANGED".
   After each flash run `ssh-keygen -R 192.168.2.19`, then connect again. (Tested: this removes the stale entry.)
 - **Use `scp -O`.** Ubuntu 24.04 ships OpenSSH 9.6, whose `scp` speaks SFTP by default, and OpenWrt has no SFTP server. `-O` selects the old protocol (tested: accepted by 9.6).
-- A fresh node has no root password, and its own login banner says so; `ssh root@192.168.2.19` should log straight in **[unverified on hardware]**. If it asks for a password, the unit is not fresh.
+- A fresh node built without `ROOT_PW` has no root password, and its own login banner says so; `ssh root@192.168.2.19` logs straight in **[unverified on hardware]**.
+  Built with `ROOT_PW` it asks for that password, unless your `SSH_PUBKEY` is on the laptop you connect from.
 - Windows: build inside WSL2 Ubuntu with the repo in the Linux filesystem (not `/mnt/c`), and do the flashing from the Linux laptop. `.gitattributes` keeps shell scripts LF so a Windows checkout does not break them. Windows is otherwise not covered here.
 
 ## 3. Flashing each device
@@ -285,7 +247,7 @@ The whole of 3e is **[unverified on a real unit]**: the image builds, but only y
 6. Checks on the R4S:
    ```bash
    cat /tmp/sysinfo/board_name; free -m | head -2            # friendlyarm,nanopi-r4s, about 950 MB
-   passwd                                                    # set a root password right away
+   passwd                                                    # only if you built without ROOT_PW
    ip -br addr show br-lan; ip -br addr show eth1            # 192.168.2.1/24 and 192.168.3.1/24
    ip link show eth1.20 | grep -o "mtu [0-9]*"               # mtu 1560
    uci show network | grep macaddr                           # four lines; note them
@@ -302,7 +264,7 @@ The whole of 3e is **[unverified on a real unit]**: the image builds, but only y
 ## 4. First-boot checks (every unit)
 ```bash
 cat /tmp/sysinfo/board_name; grep DISTRIB_RELEASE /etc/openwrt_release     # expect 25.12.7
-passwd                                                                     # set a root password right away
+passwd                                                                     # only if you built without ROOT_PW: set a root password right away
 ip -br link                                                                # ports and mesh0 present
 batctl if                                                                  # lists mesh0 plus the backhaul ports
 batctl o | head                                                            # originators = other nodes visible
@@ -337,8 +299,11 @@ Internet is down from step 1 until the first reflashed node is back, and each ou
    the first time in a barn. Label its backhaul sockets. Back at the barn, flash the CF-EW72 (3d) **before** cabling it to the EA8300, then connect
    CF-EW72 `eth0` to the EA8300's backhaul socket. Check on the EA8300: `batctl o` lists the R4S, and a wired client reaches the internet.
 5. **Garage/shed.** The same, with the second EA8300, only after the first one is working.
-6. After each unit appears in `script/nodes.sh` on the R4S: `script/setpasswds.sh '<password>'` on the R4S pushes your SSH key and password.
-7. Set the real Wi-Fi name and password: run `script/setapssidpw.sh '<ssid>' '<password>'` on the R4S to replace the temporary `HaasMeshNewNode` SSID.
+6. Built with the presets (section 1)? Then passwords, SSH keys and the Wi-Fi name are already in place: check with
+   `script/foreachnode.sh hostname` on the R4S, which must answer for every node without asking for a password.
+   Without presets: `script/setpasswds.sh '<password>'` on the R4S after each unit appears in `script/nodes.sh`.
+7. Without the `AP_SSID` preset, or to change the Wi-Fi name or password later: `script/setapssidpw.sh '<ssid>' '<password>'` on the R4S.
+   A node that has not joined yet shows the temporary name `HaasMeshNewNode` either way.
 8. Move wired clients to the switch's LAN ports. Print the port map and keep it at the rack.
 
 Going back: the old SD card restores the R4S as it was, and the switch can be bypassed. Nodes that were already reflashed cannot rejoin the old

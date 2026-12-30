@@ -1,0 +1,29 @@
+#!/bin/sh
+# Applies the presets a LOCAL image was built with (script/setupnodebuild.sh), so nothing has to be
+# typed on the node after flashing. OpenWrt runs this on first boot and after every firmware update;
+# it never replaces a choice already made on the node. Release (--publish) images carry no presets.
+P=${HAASMESH_PRESET_DIR:-/etc/haasmesh}
+SHADOW=${HAASMESH_SHADOW:-/etc/shadow}
+
+# root password: only when root has none yet, and only a well-formed crypt hash
+if [ -s "$P/rootpw.hash" ]; then
+  h=$(head -n 1 "$P/rootpw.hash")
+  case "$h" in
+    *[!A-Za-z0-9./\$]*|"") ;;
+    '$'*) if grep -q '^root::' "$SHADOW"; then sed -i "s|^root::|root:$h:|" "$SHADOW"; fi ;;
+  esac
+  rm -f "$P/rootpw.hash"
+fi
+
+# time zone: only when the node is still on the default
+if [ -s "$P/timezone" ]; then
+  zone=$(sed -n 1p "$P/timezone"); rule=$(sed -n 2p "$P/timezone")
+  cur=$(uci -q get system.@system[0].zonename)
+  if [ -n "$zone" ] && [ -n "$rule" ] && { [ -z "$cur" ] || [ "$cur" = UTC ]; }; then
+    uci set "system.@system[0].zonename=$zone"
+    uci set "system.@system[0].timezone=$rule"
+    uci commit system
+  fi
+  rm -f "$P/timezone"
+fi
+exit 0

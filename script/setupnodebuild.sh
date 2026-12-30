@@ -19,6 +19,13 @@
 #   MESH_KEY='mesh SAE passphrase, 8-63 chars'
 #   AP_KEY='initial access-point WPA2 passphrase, 8-63 chars'
 # Quote characters (') are not allowed in either value.
+# Optional presets in the same file, so a flashed node needs nothing typed on it (local images only):
+#   ROOT_PW='root password, 8+ chars'        stored as a hash; set on first boot if root has none
+#   SSH_PUBKEY='ssh-ed25519 AAAA... you'     your own public key, authorised on every node
+#   AP_SSID='Wi-Fi name, up to 32 chars'     used by a node once it has joined (default HaasMeshWifi)
+#   TIMEZONE='America/Chicago'               zone name as in /usr/share/zoneinfo
+# A mesh-management SSH key is created once at ~/.haasmesh-meshkey (or $HAASMESH_MESHKEY): its public
+# half is authorised on every node, its private half goes into the hub image only.
 #
 # Wired hub devices (r4s) have no radio: they need no secrets file, get no wireless config, and
 # ship as the hub (192.168.2.1, DHCP on) instead of as a "new node" that looks for a parent.
@@ -58,20 +65,52 @@ case "$HAASMESH_VERSION" in
   *) die "HAASMESH_VERSION must be exactly 12 digits, e.g. \$(date -u +%Y%m%d%H%M)";;
 esac
 
-# ---- secrets (local images of devices with a radio only)
-if [ $publish -eq 0 ] && [ $wired -eq 0 ]; then
+# ---- secrets and presets (local images only)
+MESH_KEY=; AP_KEY=; ROOT_PW=; SSH_PUBKEY=; AP_SSID=; TIMEZONE=; TZRULE=
+MESHKEY=${HAASMESH_MESHKEY:-$HOME/.haasmesh-meshkey}
+if [ $publish -eq 0 ]; then
   SECRETS=${HAASMESH_SECRETS:-$HOME/.haasmesh-secrets}
-  [ -r "$SECRETS" ] || die "secrets file $SECRETS not found (see header of this script)"
-  MESH_KEY=; AP_KEY=
-  . "$SECRETS"
-  for v in MESH_KEY AP_KEY; do
-    eval val=\$$v
-    [ -n "$val" ] || die "$v is empty in $SECRETS"
-    [ "${#val}" -ge 8 ] && [ "${#val}" -le 63 ] || die "$v must be 8-63 characters"
-    case "$val" in *"'"*|*[![:print:]]*) die "$v may only contain printable characters and no quote (')";; esac
-    case "$val" in *CHANGE_ME*|*__*KEY__*) die "$v still looks like a placeholder";; esac
-  done
-  export MESH_KEY AP_KEY
+  if [ -r "$SECRETS" ]; then . "$SECRETS"
+  elif [ $wired -eq 0 ]; then die "secrets file $SECRETS not found (see header of this script)"; fi
+  if [ $wired -eq 0 ]; then
+    for v in MESH_KEY AP_KEY; do
+      eval val=\$$v
+      [ -n "$val" ] || die "$v is empty in $SECRETS"
+      [ "${#val}" -ge 8 ] && [ "${#val}" -le 63 ] || die "$v must be 8-63 characters"
+      case "$val" in *"'"*|*[![:print:]]*) die "$v may only contain printable characters and no quote (')";; esac
+      case "$val" in *CHANGE_ME*|*__*KEY__*) die "$v still looks like a placeholder";; esac
+    done
+    export MESH_KEY AP_KEY
+  fi
+  # optional presets
+  if [ -n "$ROOT_PW" ]; then
+    [ "${#ROOT_PW}" -ge 8 ] || die "ROOT_PW must be at least 8 characters"
+    case "$ROOT_PW" in *[![:print:]]*) die "ROOT_PW may only contain printable characters";; esac
+    command -v openssl >/dev/null 2>&1 || die "ROOT_PW needs openssl on the build host"
+  fi
+  if [ -n "$SSH_PUBKEY" ]; then
+    case "$SSH_PUBKEY" in *PRIVATE*) die "SSH_PUBKEY holds a PRIVATE key; put the .pub line there";; esac
+    case "$SSH_PUBKEY" in "ssh-ed25519 "?*|"ssh-rsa "?*|"ecdsa-sha2-"?*" "?*) ;; *) die "SSH_PUBKEY must be one public key line (ssh-ed25519 ..., ssh-rsa ... or ecdsa-sha2-...)";; esac
+  fi
+  if [ -n "$AP_SSID" ]; then
+    [ "${#AP_SSID}" -le 32 ] || die "AP_SSID must be at most 32 characters"
+    case "$AP_SSID" in *"'"*|*[![:print:]]*) die "AP_SSID may only contain printable characters and no quote (')";; esac
+  fi
+  if [ -n "$TIMEZONE" ]; then
+    case "$TIMEZONE" in *..*|/*|*[!A-Za-z0-9_+/-]*) die "TIMEZONE must be a zone name such as America/Chicago";; esac
+    [ -f "/usr/share/zoneinfo/$TIMEZONE" ] || die "unknown TIMEZONE '$TIMEZONE' (no /usr/share/zoneinfo/$TIMEZONE on this machine)"
+    TZRULE=$(tail -n 1 "/usr/share/zoneinfo/$TIMEZONE")
+    case "$TZRULE" in ""|*[!A-Za-z0-9\<\>+,./:-]*) die "cannot read the time zone rule of $TIMEZONE";; esac
+  fi
+  # mesh-management key: lets the hub run commands on every node (monitor tab) without setpasswds.sh.
+  # Made once, kept next to the secrets file, never in the repo.
+  if [ ! -s "$MESHKEY" ] || [ ! -s "$MESHKEY.pub" ]; then
+    command -v ssh-keygen >/dev/null 2>&1 || die "ssh-keygen is needed to create the mesh-management key (install openssh-client)"
+    rm -f "$MESHKEY" "$MESHKEY.pub"
+    ssh-keygen -q -t rsa -b 3072 -N "" -C "haasmesh hub" -f "$MESHKEY" || die "could not create $MESHKEY"
+    echo "Created the mesh-management key $MESHKEY (keep it private; every local image trusts it)."
+  fi
+  chmod 600 "$MESHKEY"
 fi
 
 # ---- files/ overlay
@@ -133,8 +172,31 @@ mkdir -p files/etc/haasmesh
 echo "$HAASMESH_VERSION" > files/etc/haasmesh/version                # compared by script/updatefirmware.sh
 echo "$HAASMESH_VERSION" > haasmesh-version.txt                      # feed this file to script/signrelease.sh
 
-# per-device image contents and OpenWrt source patches
+# image contents for every device, then per-device ones, then OpenWrt source patches
+[ ! -d "$H/device/common" ] || cp -r "$H/device/common/." files/
 [ ! -d "$H/device/$dev" ] || cp -r "$H/device/$dev/." files/
+
+# ---- presets (local images only): what would otherwise be typed on each node after flashing.
+# first-boot handling: device/common/etc/uci-defaults/80-haasmesh-preset and script/apssid.sh
+if [ $publish -eq 0 ]; then
+  umask_old=$(umask); umask 077
+  mkdir -p files/etc/dropbear
+  { [ -z "$SSH_PUBKEY" ] || printf '%s\n' "$SSH_PUBKEY"; cat "$MESHKEY.pub"; } > files/etc/dropbear/authorized_keys
+  chmod 700 files/etc/dropbear; chmod 600 files/etc/dropbear/authorized_keys
+  if [ $wired -eq 1 ]; then      # the hub holds the private half
+    mkdir -p files/root/.ssh; chmod 700 files/root/.ssh
+    cp "$MESHKEY" files/root/.ssh/id_rsa; cp "$MESHKEY.pub" files/root/.ssh/id_rsa.pub
+    chmod 600 files/root/.ssh/id_rsa
+  fi
+  if [ -n "$ROOT_PW" ]; then
+    printf '%s\n' "$ROOT_PW" | openssl passwd -6 -stdin > files/etc/haasmesh/rootpw.hash || die "could not hash ROOT_PW"
+    grep -q '^\$6\$' files/etc/haasmesh/rootpw.hash || die "openssl did not produce a SHA-512 password hash"
+    chmod 600 files/etc/haasmesh/rootpw.hash
+  fi
+  umask "$umask_old"
+  [ -z "$AP_SSID" ] || printf '%s\n' "$AP_SSID" > files/etc/haasmesh/ap_ssid
+  [ -z "$TIMEZONE" ] || printf '%s\n%s\n' "$TIMEZONE" "$TZRULE" > files/etc/haasmesh/timezone
+fi
 if [ -d "$H/buildpatch/$dev" ]; then cp -r "$H/buildpatch/$dev/." . ; echo "Applied source patches from $H/buildpatch/$dev"; fi
 
 if grep -q CHANGE_ME files/etc/haasmesh/firmware.pub 2>/dev/null; then

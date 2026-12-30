@@ -37,12 +37,24 @@ chmod 600 ~/.haasmesh-secrets
 </pre>
 The committed `wireless_*` files only contain the placeholders `__MESH_KEY__` and `__AP_KEY__`.
 
+Optional presets, in the same file, make a flashed node need nothing typed on it (local images only; `--publish` images carry none of this):
+<pre>
+ROOT_PW='root password, 8 or more characters'      # stored in the image as a hash; set on first boot if root has no password yet
+SSH_PUBKEY='ssh-ed25519 AAAA... you@laptop'          # your own PUBLIC key, authorised on every node
+AP_SSID='your Wi-Fi name'                            # used by a node once it has joined (otherwise HaasMeshWifi)
+TIMEZONE='America/Chicago'                           # a zone name from /usr/share/zoneinfo
+</pre>
+The first local build also creates a mesh-management SSH key at `~/.haasmesh-meshkey` (never in the repo). Its public half is authorised on every
+node and its private half goes into the R4S (hub) image only, so the monitor tab can run commands on the nodes without `setpasswds.sh`.
+Keep that file and the local images private: whoever has the R4S image or the key can log in to every node.
+A node never has a preset forced on it later: an existing root password or time zone is kept, and updates keep the node's own keys.
+
 OpenWrt builds only on Linux (the package list below was dry-run tested on Ubuntu 24.04, which Lubuntu 24.04 is based on). On Windows use WSL2 Ubuntu with the repo in the Linux filesystem, not under `/mnt/c`.
 `.gitattributes` keeps every script LF-ended so a Windows checkout does not break them.
 
 Build host needs the usual OpenWrt packages plus, for the RT3200 and the R4S (they build U-Boot as part of the image), `swig`, `python3-dev`, `python3-setuptools`, `python3-pyelftools`, `bison`, `flex`, `libssl-dev`, `libgnutls28-dev`, `uuid-dev`. On Debian/Ubuntu:
 <pre>
-sudo apt install build-essential clang flex bison g++ gawk gcc-multilib gettext git libncurses-dev libssl-dev python3-setuptools python3-dev python3-pyelftools rsync swig unzip zlib1g-dev file wget libgnutls28-dev uuid-dev
+sudo apt install build-essential clang flex bison g++ gawk gcc-multilib gettext git libncurses-dev libssl-dev python3-setuptools python3-dev python3-pyelftools rsync swig unzip zlib1g-dev file wget libgnutls28-dev uuid-dev openssh-client openssl
 </pre>
 Build:
 <pre>

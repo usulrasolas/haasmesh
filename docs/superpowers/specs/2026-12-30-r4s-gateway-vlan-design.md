@@ -138,6 +138,21 @@ Limits found in this check:
 3. At least one radio node stays wired, since the R4S has no radio.
 4. One backhaul cable per node into the rack switch (see above).
 
+## Presets: as little typing per node as possible **[owner: all six]**
+Optional values in the secrets file, plus one generated key, are built into LOCAL images only. `--publish` images carry none of them.
+
+| Preset | In the image | Applied |
+|---|---|---|
+| `ROOT_PW` | SHA-512 hash, file mode 600 | first boot, only if root has no password |
+| `SSH_PUBKEY` | `/etc/dropbear/authorized_keys` | from the image |
+| mesh-management key (generated once, `~/.haasmesh-meshkey`) | public half on every node; private half in the hub (R4S) image only | from the image; replaces the `setpasswds.sh` step |
+| `AP_SSID` | `/etc/haasmesh/ap_ssid` | when a node joins (`lookforparent.sh` via `apssid.sh`) |
+| `TIMEZONE` | zone name and rule | first boot, only if still on the default |
+| Switch commands | `switch/edgeswitch-48.cli` in the repo | pasted by hand |
+
+Rules: a preset never overrides a choice already made on a node; updates keep the node's own password and keys; the plain password is never stored.
+Cost: local images and the key file can log in to every node, so they stay private (they already hold the Wi-Fi keys).
+
 ## Dependency changes
 | Item | Change | Reason |
 |---|---|---|

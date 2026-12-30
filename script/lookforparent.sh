@@ -50,9 +50,9 @@ uci set dhcp.lan.ra_management='1'
 uci set dhcp.lan.force='1'
 
 apssid=$(sh /root/script/apssid.sh)   # the name the image was built with, or HaasMeshWifi
-uci set wireless.ap_2g_1.ssid="$apssid"
-uci set wireless.ap_5g_1.ssid="$apssid"
-uci set wireless.ap_5g_2.ssid="$apssid"
+uci -q set wireless.ap_2g_1.ssid="$apssid"
+uci -q set wireless.ap_5g_1.ssid="$apssid"
+uci -q set wireless.ap_5g_2.ssid="$apssid"
 
 fi
 
@@ -74,14 +74,17 @@ uci del dhcp.lan.dhcpv6
 uci del dhcp.lan.ra_management
 
 apssid=$(sh /root/script/apssid.sh)   # the name the image was built with, or HaasMeshWifi
-uci set wireless.ap_2g_1.ssid="$apssid"
-uci set wireless.ap_5g_1.ssid="$apssid"
-uci set wireless.ap_5g_2.ssid="$apssid"
+uci -q set wireless.ap_2g_1.ssid="$apssid"
+uci -q set wireless.ap_5g_1.ssid="$apssid"
+uci -q set wireless.ap_5g_2.ssid="$apssid"
 
 fi
 
 #if [ $PARENT -eq 0 ]; then exit; fi
 done # looping until we find a parent
+
+echo "setting Wi-Fi channels for node $myip"
+sh /root/script/setchannels.sh auto "$(echo $myip | cut -f 4 -d .)" --no-reload
 
 echo "fixing backhaul mac address(es)"
 /root/script/fixbatethmac.sh --no-reload

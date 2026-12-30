@@ -1,6 +1,7 @@
-# Prints the hidden mesh name. See getapssid.sh for why a node without a radio asks the others.
+# Prints the hidden mesh name. A node without a mesh radio (the R4S, the wired house nodes) asks the
+# others; see getapssid.sh for why this must be the real name.
 D=$(dirname "$0")
-if sh "$D/hasradio.sh"; then uci get wireless.mesh0.mesh_id; exit; fi
+if sh "$D/hasmesh.sh"; then uci get wireless.mesh0.mesh_id; exit; fi
 me=$(sh "$D/myip.sh")
 for n in $(sh "$D/nodes.sh"); do
   [ "$n" = "$me" ] && continue

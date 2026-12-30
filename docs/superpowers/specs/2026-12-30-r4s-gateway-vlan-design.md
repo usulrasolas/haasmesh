@@ -63,6 +63,8 @@ while the Enterprise edition reads its MAC from an EEPROM).
 
 1. **Network.** `eth0` = WAN (DHCP and DHCPv6). `eth1` MTU 1560. `eth1.10` MTU 1500, bridged with `bat0` in `br-lan`.
    `eth1.20` MTU 1560 as `bat_eth1`. The batman-adv options match the other nodes.
+   MTU and MAC go in explicit `config device` sections for `eth1`, `eth1.10` and `eth1.20`: netifd ignores them on an interface
+   whose device has its own section, and it silently ignores an MTU the driver refuses.
 2. **Always the hub.** Ships as `192.168.2.1` with DHCP on, using the values `lookforparent.sh` sets on a hub.
    `monstart.sh` only starts the parent search on `.19`, so the R4S never runs it. The build must not add `dhcp.lan.ignore` for this device.
 3. **Stable MACs.** OpenWrt derives this board's MACs from the SD card ID into `/etc/board.json`, but only writes them to
@@ -127,7 +129,9 @@ accepts tagged frames for VLANs it does not belong to, so VLAN membership alone 
 3. Flash the remaining nodes in the runbook's order, then move the rack to the new switch layout and the R4S to the new card.
 4. The barn and garage/shed lose their link when either end moves to the new mesh key. Treat each site as one job, once the house
    CF-EW72 is on the new mesh. Bring the EA8300 to the bench: it needs the runbook's two-stage migration (section 3b) and its port
-   mapping confirmed, which should not be done for the first time in the barn. Then reinstall it and flash that site's CF-EW72. Expect that site to be offline until its pair is done.
+   mapping confirmed, which should not be done for the first time in the barn. Then, at the site, flash the CF-EW72
+   **before** cabling it to the EA8300. Wired batman-adv has no key, so a new-mesh node cabled to an old-mesh node joins the two meshes,
+   with both hubs and overlapping addresses. For the same reason, no old-firmware node ever goes on a VLAN 20 port. Expect that site to be offline until its pair is done.
 5. If another device holds `192.168.2.1` today, it is reflashed as an ordinary node before the R4S goes live.
 
 Rollback covers the gateway and switches. Reflashed nodes cannot rejoin the old mesh, so the old gateway card alone does not restore Wi-Fi.
@@ -140,6 +144,7 @@ Before hardware:
 
 On the bench:
 - MACs on `eth0`, `eth1` and `bat_eth1` are the same after two reboots; `myip.sh` prints `192.168.2.1`.
+- MTU took effect: `ip link` shows 1560 on every backhaul port of every device type.
 - Large frames: give two backhaul interfaces temporary addresses, then `ping -s 1532` (1532 + 28 = 1560) passes across every switch in the path.
 - Isolation: a laptop on a backhaul port gets no DHCP; `tcpdump ether proto 0x4305` on a LAN port shows nothing; tagged VLAN 20 frames sent into a LAN port do not arrive.
 - A fresh node on a backhaul port gets an address in `.2-.17` and uses `192.168.2.1` as gateway; pulling its cable moves it to the Wi-Fi mesh.

@@ -14,8 +14,6 @@ fi
 for n in `/root/script/nodes.sh`; do
    if [ $n == "192.168.2.19" ]; then echo "skipping 192.168.2.19"; continue; fi # don't try to do this dummy node
    echo "Setting pw and key for node $n "
-   ssh-keygen -R $n #remove old entry for this node from known_hosts
-   ssh-keyscan $n >> /root/.ssh/known_hosts
    #ssh $n 'passwd -d root' # remove root password
    # add the hub key unless it is there already; keys built into the image (your SSH_PUBKEY) stay
    ssh $n 'k=$(cat); grep -qxF "$k" /etc/dropbear/authorized_keys 2>/dev/null || echo "$k" >> /etc/dropbear/authorized_keys' < /root/.ssh/id_rsa.pub

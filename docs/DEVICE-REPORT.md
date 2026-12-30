@@ -154,7 +154,7 @@ Test builds made on 30 Dec 2026 with dummy Wi-Fi keys. The images you flash are 
 | RT3200 | `...-mediatek-mt7622-linksys_e8450-ubi-squashfs-sysupgrade.itb` | 16.4 MB | 128 MB NAND | same |
 | Luma | `...-ipq40xx-generic-luma_wrtq-329acn-squashfs-sysupgrade.bin` | 15.2 MB | 128 MB NAND | same |
 | EA8300 | `...-linksys_ea8300-squashfs-sysupgrade.bin` and `...-squashfs-factory.bin` (first migration) | 13.0 MB / 16.0 MB | 256 MB NAND | same |
-| R4S | `...-rockchip-armv8-friendlyarm_nanopi-r4s-squashfs-sysupgrade.img.gz` | R4S_RESULT | SD card | full source build with the patched bootloader |
+| R4S | `...-rockchip-armv8-friendlyarm_nanopi-r4s-squashfs-sysupgrade.img.gz` | 15.2 MB | SD card | full source build with the patched bootloader |
 
 The ImageBuilder images use OpenWrt's released packages, so they show that the package set and the files fit; your own source builds are what you flash.
 
@@ -165,6 +165,10 @@ The ImageBuilder images use OpenWrt's released packages, so they show that the p
 | Images build and fit | table above |
 | R4S network config is valid for OpenWrt's network manager; MTU and MAC handling; first-boot script | read against the netifd and OpenWrt sources by an independent reviewer; unit tests |
 | Bootloader patch applies to U-Boot 2025.10 and matches the DDR3 sibling boards | reviewer; source build |
+| The R4S bootloader really is built for DDR3 | built tree: `# CONFIG_RAM_ROCKCHIP_LPDDR4 is not set`, memory setup `rk3399-sdram-ddr3-1866` |
+| R4S image contents: no wireless config, both first-boot scripts, key files mode 600, no plain password, LuCI at the pinned commit, LED `red:power` | built root filesystem and device tree inspected |
+| R4S first-boot scripts with the image's own `uci` and `jsonfilter` (run under emulation): MACs, MTUs, hub DHCP range, hostname, firewall zone, root password hash and time zone all set; a second run changes nothing | emulated run against the built image |
+| All five devices' network and wireless files parse with the real `uci` | same |
 | Port names, radio paths and band limits of all devices | OpenWrt device trees |
 | Every device's Ethernet driver accepts MTU 1560 | kernel and OpenWrt driver sources |
 | Signed updates: each board takes only its own image; replay, wrong key, wrong board refused | end-to-end test with real `usign` |

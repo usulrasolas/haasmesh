@@ -9,7 +9,8 @@ eBay: https://www.ebay.com/sch/i.html?_nkw=maxwell+mesh+wifi
 
 Reflashing an existing mesh? Follow [RUNBOOK.md](RUNBOOK.md).
 
-Supported devices: `rt3200` (Belkin RT3200 / Linksys E8450 UBI), `luma` (Luma WRTQ-329ACN), `ea8300` (Linksys EA8300), `ew72` (COMFAST CF-EW72).
+Supported devices: `rt3200` (Belkin RT3200 / Linksys E8450 UBI), `luma` (Luma WRTQ-329ACN), `ea8300` (Linksys EA8300), `ew72` (COMFAST CF-EW72),
+`r4s` (FriendlyElec NanoPi R4S, **1 GB model only**: the wired gateway and hub; it has no radio).
 The other `etc/config/*_<device>` files are from older releases and are not maintained for 25.12.
 
 Wired layout (every device can carry batman-adv backhaul over Ethernet):
@@ -20,8 +21,14 @@ Wired layout (every device can carry batman-adv backhaul over Ethernet):
 | ea8300 | lan1, lan2 (confirm on the first unit) | lan3, lan4 | wan |
 | luma | lan, wan (both) | none, Wi-Fi only | none |
 | ew72 | eth0 (PoE / uplink) | eth1 | none |
+| r4s | eth1, VLAN 20 tagged | eth1, VLAN 10 tagged (through the rack switch) | eth0 |
 
 Port roles are the `bat_eth*` sections and the `br-lan` ports list in `etc/config/network_<device>`.
+
+The R4S is always the hub (`192.168.2.1`: gateway, firewall, DHCP). One cable from its LAN socket to a managed switch carries the LAN (VLAN 10) and the
+backhaul (VLAN 20) apart from each other; a laptop cabled straight to that socket reaches it at `192.168.3.1`. The switch setup, the port map and the
+wiring rules are in RUNBOOK.md section 1b. Once the R4S is the hub, leave the `wan` socket of every other node empty: a fresh node that finds no hub but
+has a WAN address makes itself a second hub.
 
 One time: put your Wi-Fi secrets in a file OUTSIDE this repo (never commit it):
 <pre>
@@ -30,21 +37,35 @@ chmod 600 ~/.haasmesh-secrets
 </pre>
 The committed `wireless_*` files only contain the placeholders `__MESH_KEY__` and `__AP_KEY__`.
 
+Optional presets, in the same file, make a flashed node need nothing typed on it (local images only; `--publish` images carry none of this):
+<pre>
+ROOT_PW='root password, 8 or more characters'      # stored in the image as a hash; set on first boot if root has no password yet
+SSH_PUBKEY='ssh-ed25519 AAAA... you@laptop'          # your own PUBLIC key, authorised on every node
+AP_SSID='your Wi-Fi name'                            # used by a node once it has joined (otherwise HaasMeshWifi)
+TIMEZONE='America/Chicago'                           # a zone name from /usr/share/zoneinfo
+</pre>
+The first local build also creates a mesh-management SSH key at `~/.haasmesh-meshkey` (never in the repo). Its public half is authorised on every
+node and its private half goes into the R4S (hub) image only, so the monitor tab can run commands on the nodes without `setpasswds.sh`.
+Keep that file and the local images private: whoever has the R4S image or the key can log in to every node.
+A node never has a preset forced on it later: an existing root password or time zone is kept, and updates keep the node's own keys.
+
 OpenWrt builds only on Linux (the package list below was dry-run tested on Ubuntu 24.04, which Lubuntu 24.04 is based on). On Windows use WSL2 Ubuntu with the repo in the Linux filesystem, not under `/mnt/c`.
 `.gitattributes` keeps every script LF-ended so a Windows checkout does not break them.
 
-Build host needs the usual OpenWrt packages plus, for the RT3200 (it builds U-Boot as part of the image), `swig`, `python3-dev`, `python3-setuptools`, `python3-pyelftools`, `bison`, `flex`, `libssl-dev`, `libgnutls28-dev`, `uuid-dev`. On Debian/Ubuntu:
+Build host needs the usual OpenWrt packages plus, for the RT3200 and the R4S (they build U-Boot as part of the image), `swig`, `python3-dev`, `python3-setuptools`, `python3-pyelftools`, `bison`, `flex`, `libssl-dev`, `libgnutls28-dev`, `uuid-dev`. On Debian/Ubuntu:
 <pre>
-sudo apt install build-essential clang flex bison g++ gawk gcc-multilib gettext git libncurses-dev libssl-dev python3-setuptools python3-dev python3-pyelftools rsync swig unzip zlib1g-dev file wget libgnutls28-dev uuid-dev
+sudo apt install build-essential clang flex bison g++ gawk gcc-multilib gettext git libncurses-dev libssl-dev python3-setuptools python3-dev python3-pyelftools rsync swig unzip zlib1g-dev file wget libgnutls28-dev uuid-dev openssh-client openssl
 </pre>
 Build:
 <pre>
 git clone https://git.openwrt.org/openwrt/openwrt.git; cd openwrt
 git checkout v25.12.7
+# LuCI newer than the v25.12.7 pin (security fixes); setupnodebuild.sh refuses any other LuCI commit
+sed 's#^\(src-git luci [^^]*\)\^.*#\1^1d5ca2b3b30b378cb4147f9c0cb4d827e5bf7473#' feeds.conf.default > feeds.conf
 ./scripts/feeds update -a; ./scripts/feeds install -a
 git clone https://github.com/usulrasolas/haasmesh.git
 export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)   # ONE value for every device of this release
-haasmesh/script/setupnodebuild.sh rt3200         # or luma | ea8300 | ew72
+haasmesh/script/setupnodebuild.sh rt3200         # or luma | ea8300 | ew72 | r4s
 make download; make -j$(nproc)
 ls bin/targets/*/*/*sysupgrade* bin/targets/*/*/*factory*   # the EA8300 first migration needs the factory image
 </pre>
@@ -56,6 +77,11 @@ There are two kinds of image:
 `setupnodebuild.sh` builds the `files/` overlay (placeholders replaced by your secrets), assembles `.config` from
 `etc/config/diffconfig_common` + `diffconfig_<device>`, runs `make defconfig`, and stops with an error if OpenWrt dropped any requested option.
 If `make` reports the CF-EW72 image is too big, see the comment in `etc/config/diffconfig_ew72`.
+
+NanoPi R4S: its image is `bin/targets/rockchip/armv8/*-friendlyarm_nanopi-r4s-squashfs-sysupgrade.img.gz`, written to an SD card (RUNBOOK.md section 3e), not installed
+with `sysupgrade`. It builds without a secrets file (no radio, so no Wi-Fi keys), but a local R4S image holds the mesh-management private key described above: never upload it. OpenWrt's bootloader for this board only starts the 4 GB (LPDDR4) model, so
+`setupnodebuild.sh r4s` copies `buildpatch/r4s/` into the tree: a bootloader patch for the 1 GB (DDR3) model. An image built that way starts **only** the 1 GB model,
+and it has to be built from source (the official ImageBuilder ships the unpatched bootloader). The patch stays in the tree afterwards; it only affects R4S images.
 
 First flash of a node that is on an older release: use a local image with `sysupgrade -n` (settings cannot be carried across so many releases).
 
@@ -71,7 +97,7 @@ then install the **factory** image with `sysupgrade -n -F`. Do not use the sysup
 A node on 19.07 or 21.02 cannot write a factory image at all (its upgrade code predates that format and silently writes nothing), so it must be moved to stock OpenWrt 22.03.7 first.
 Full steps and stop conditions are in RUNBOOK.md section 3b. Later 25.12 to 25.12 updates need none of this.
 
-A freshly flashed node serves no DHCP until `lookforparent.sh` finds out whether it is the hub (the build writes `dhcp.lan.ignore=1` into the image only; it is not in `etc/`, so script updates never touch it).
+A freshly flashed node (other than the R4S, which is the hub from its first boot) serves no DHCP until `lookforparent.sh` finds out whether it is the hub (the build writes `dhcp.lan.ignore=1` into the image only; it is not in `etc/`, so script updates never touch it).
 
 Updating nodes (firmware and scripts)
 <pre>
@@ -91,8 +117,8 @@ Images only trust the key that was in the repo when they were built. A node that
 
 Publishing a firmware release. Build each device with `--publish` and the SAME `HAASMESH_VERSION`, and pass only those fresh images:
 <pre>
-haasmesh/script/setupnodebuild.sh --publish rt3200 && make -j$(nproc) EXTRA_IMAGE_NAME=release    # repeat for luma, ea8300, ew72
-haasmesh/script/signrelease.sh firmware.sec haasmesh-version.txt <the four fresh *-release-*-squashfs-sysupgrade.* files>
+haasmesh/script/setupnodebuild.sh --publish rt3200 && make -j$(nproc) EXTRA_IMAGE_NAME=release    # repeat for luma, ea8300, ew72, r4s
+haasmesh/script/signrelease.sh firmware.sec haasmesh-version.txt <the five fresh *-release-*-squashfs-sysupgrade.* files>
 gh release create firmware --repo usulrasolas/haasmesh --notes "firmware" 2>/dev/null   # first time only
 gh release upload firmware release/* --clobber --repo usulrasolas/haasmesh
 </pre>
@@ -101,6 +127,11 @@ gh release upload firmware release/* --clobber --repo usulrasolas/haasmesh
 Then use "Update the firmware from GitHub release" in the monitor tab, or run script/updatefirmware.sh on a node. It always keeps the node's config.
 The image for each node is chosen from its board name, so no per-device table needs editing when adding a device.
 `usign`, `wget-ssl` and `ca-bundle` are already in diffconfig_common.
+
+Tests (on the build host; uses BusyBox `ash` when installed, builds `usign` once if missing, and the map-page check needs Node with Playwright or is skipped)
+<pre>
+sh tests/run.sh
+</pre>
 
 Security model (what the signature does and does not protect)
 - Protects: firmware images. Nodes install only images whose checksum list is signed by your offline key, never an older release, and only for their own board.

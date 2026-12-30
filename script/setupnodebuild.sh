@@ -3,7 +3,7 @@
 #
 #   cd openwrt
 #   export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)      # ONE value for every device of a release
-#   haasmesh/script/setupnodebuild.sh [--publish] <rt3200|luma|ea8300|ew72>
+#   haasmesh/script/setupnodebuild.sh [--publish] <rt3200|luma|ea8300|ew72|r4s>
 #   make -j$(nproc)                               # with --publish: make -j$(nproc) EXTRA_IMAGE_NAME=release
 #
 # Two kinds of image:
@@ -19,9 +19,24 @@
 #   MESH_KEY='mesh SAE passphrase, 8-63 chars'
 #   AP_KEY='initial access-point WPA2 passphrase, 8-63 chars'
 # Quote characters (') are not allowed in either value.
+# Optional presets in the same file, so a flashed node needs nothing typed on it (local images only):
+#   ROOT_PW='root password, 8+ chars'        stored as a hash; set on first boot if root has none
+#   SSH_PUBKEY='ssh-ed25519 AAAA... you'     your own public key, authorised on every node
+#   AP_SSID='Wi-Fi name, up to 32 chars'     used by a node once it has joined (default HaasMeshWifi)
+#   TIMEZONE='America/Chicago'               zone name as in /usr/share/zoneinfo
+# A mesh-management SSH key is created once at ~/.haasmesh-meshkey (or $HAASMESH_MESHKEY): its public
+# half is authorised on every node, its private half goes into the hub image only.
+#
+# Wired hub devices (r4s) have no radio: they need no secrets file, get no wireless config, and
+# ship as the hub (192.168.2.1, DHCP on) instead of as a "new node" that looks for a parent.
+# Per-device extras:  haasmesh/device/<dev>/     is copied over files/ (image contents)
+#                     haasmesh/buildpatch/<dev>/ is copied over the OpenWrt tree (source patches)
 set -e
 H=haasmesh
-COMMON_DEVICES="rt3200 luma ea8300 ew72"
+COMMON_DEVICES="rt3200 luma ea8300 ew72 r4s"
+WIRED_HUB_DEVICES="r4s"
+# LuCI feed commit this repo was reviewed against (security fixes newer than the v25.12.7 pin)
+LUCI_PIN=${HAASMESH_LUCI_PIN:-1d5ca2b3b30b378cb4147f9c0cb4d827e5bf7473}
 die() { echo "setupnodebuild: $*" >&2; exit 1; }
 
 publish=0
@@ -29,7 +44,16 @@ if [ "$1" = "--publish" ]; then publish=1; shift; fi
 dev=$1
 [ -n "$dev" ] || die "usage: $0 [--publish] <device>   (run from the openwrt directory)"
 [ -d "$H/etc/config" ] || die "run from the openwrt directory that contains $H/"
-[ -f "$H/etc/config/network_$dev" ] && [ -f "$H/etc/config/wireless_$dev" ] || die "no network_/wireless_ config for '$dev'"
+wired=0
+case " $WIRED_HUB_DEVICES " in *" $dev "*) wired=1;; esac
+[ -f "$H/etc/config/network_$dev" ] || die "no network_ config for '$dev'"
+[ $wired -eq 1 ] || [ -f "$H/etc/config/wireless_$dev" ] || die "no wireless_ config for '$dev'"
+
+# ---- LuCI feed must be at the reviewed commit (README, "Building images")
+if [ -z "$HAASMESH_SKIP_LUCI_PIN" ] && [ -e feeds/luci/.git ]; then
+  have=$(git -C feeds/luci rev-parse HEAD 2>/dev/null)
+  [ "$have" = "$LUCI_PIN" ] || die "LuCI feed is at ${have:-unknown}, expected $LUCI_PIN (see README; HAASMESH_SKIP_LUCI_PIN=1 overrides)"
+fi
 
 # ---- release version: must be identical for every device of one release
 if [ -z "$HAASMESH_VERSION" ]; then
@@ -41,20 +65,58 @@ case "$HAASMESH_VERSION" in
   *) die "HAASMESH_VERSION must be exactly 12 digits, e.g. \$(date -u +%Y%m%d%H%M)";;
 esac
 
-# ---- secrets (local images only)
+# ---- secrets and presets (local images only)
+MESH_KEY=; AP_KEY=; ROOT_PW=; SSH_PUBKEY=; AP_SSID=; TIMEZONE=; TZRULE=
+MESHKEY=${HAASMESH_MESHKEY:-$HOME/.haasmesh-meshkey}
 if [ $publish -eq 0 ]; then
   SECRETS=${HAASMESH_SECRETS:-$HOME/.haasmesh-secrets}
-  [ -r "$SECRETS" ] || die "secrets file $SECRETS not found (see header of this script)"
-  MESH_KEY=; AP_KEY=
-  . "$SECRETS"
-  for v in MESH_KEY AP_KEY; do
-    eval val=\$$v
-    [ -n "$val" ] || die "$v is empty in $SECRETS"
-    [ "${#val}" -ge 8 ] && [ "${#val}" -le 63 ] || die "$v must be 8-63 characters"
-    case "$val" in *"'"*|*[![:print:]]*) die "$v may only contain printable characters and no quote (')";; esac
-    case "$val" in *CHANGE_ME*|*__*KEY__*) die "$v still looks like a placeholder";; esac
-  done
-  export MESH_KEY AP_KEY
+  if [ -r "$SECRETS" ]; then . "$SECRETS"
+  elif [ $wired -eq 0 ]; then die "secrets file $SECRETS not found (see header of this script)"; fi
+  if [ $wired -eq 0 ]; then
+    for v in MESH_KEY AP_KEY; do
+      eval val=\$$v
+      [ -n "$val" ] || die "$v is empty in $SECRETS"
+      [ "${#val}" -ge 8 ] && [ "${#val}" -le 63 ] || die "$v must be 8-63 characters"
+      case "$val" in *"'"*|*[![:print:]]*) die "$v may only contain printable characters and no quote (')";; esac
+      case "$val" in *CHANGE_ME*|*__*KEY__*) die "$v still looks like a placeholder";; esac
+    done
+    export MESH_KEY AP_KEY
+  fi
+  # optional presets
+  if [ -n "$ROOT_PW" ]; then
+    [ "${#ROOT_PW}" -ge 8 ] || die "ROOT_PW must be at least 8 characters"
+    case "$ROOT_PW" in *[![:print:]]*) die "ROOT_PW may only contain printable characters";; esac
+    command -v openssl >/dev/null 2>&1 || die "ROOT_PW needs openssl on the build host"
+  fi
+  if [ -n "$SSH_PUBKEY" ]; then
+    [ "$(printf '%s\n' "$SSH_PUBKEY" | wc -l)" -eq 1 ] || die "SSH_PUBKEY must be a single line (one public key)"
+    case "$SSH_PUBKEY" in *PRIVATE*) die "SSH_PUBKEY holds a PRIVATE key; put the .pub line there";; esac
+    case "$SSH_PUBKEY" in "ssh-ed25519 "?*|"ssh-rsa "?*|"ecdsa-sha2-"?*" "?*) ;; *) die "SSH_PUBKEY must be one public key line (ssh-ed25519 ..., ssh-rsa ... or ecdsa-sha2-...)";; esac
+  fi
+  if [ -n "$AP_SSID" ]; then
+    [ "${#AP_SSID}" -le 32 ] || die "AP_SSID must be at most 32 characters"
+    case "$AP_SSID" in *"'"*|*[![:print:]]*) die "AP_SSID may only contain printable characters and no quote (')";; esac
+  fi
+  if [ -n "$TIMEZONE" ]; then
+    case "$TIMEZONE" in *..*|/*|*[!A-Za-z0-9_+/-]*) die "TIMEZONE must be a zone name such as America/Chicago";; esac
+    [ -f "/usr/share/zoneinfo/$TIMEZONE" ] || die "unknown TIMEZONE '$TIMEZONE' (no /usr/share/zoneinfo/$TIMEZONE on this machine)"
+    TZRULE=$(tail -n 1 "/usr/share/zoneinfo/$TIMEZONE")
+    case "$TZRULE" in ""|*[!A-Za-z0-9\<\>+,./:-]*) die "cannot read the time zone rule of $TIMEZONE";; esac
+  fi
+  # mesh-management key: lets the hub run commands on every node (monitor tab) without setpasswds.sh.
+  # Made once, kept next to the secrets file, never in the repo.
+  # An existing private key is NEVER replaced: the nodes already flashed trust only that one.
+  command -v ssh-keygen >/dev/null 2>&1 || die "ssh-keygen is needed for the mesh-management key (install openssh-client)"
+  if [ ! -s "$MESHKEY" ]; then
+    [ ! -e "$MESHKEY.pub" ] || die "$MESHKEY.pub exists but $MESHKEY is missing: restore the private key, or remove the .pub to start a new one (old nodes will not trust it)"
+    ssh-keygen -q -t rsa -b 3072 -N "" -C "haasmesh hub" -f "$MESHKEY" || die "could not create $MESHKEY"
+    echo "Created the mesh-management key $MESHKEY (keep it private and back it up; every local image trusts it)."
+  elif [ ! -s "$MESHKEY.pub" ]; then
+    chmod 600 "$MESHKEY"
+    ssh-keygen -y -f "$MESHKEY" > "$MESHKEY.pub" || die "could not read $MESHKEY to rebuild $MESHKEY.pub"
+    echo "Rebuilt $MESHKEY.pub from the existing private key."
+  fi
+  chmod 600 "$MESHKEY"
 fi
 
 # ---- files/ overlay
@@ -64,8 +126,10 @@ cp -r $H/etc/* files/etc/
 # only this device's configs belong on the node
 rm -f files/etc/config/diffconfig_* files/etc/config/network_* files/etc/config/wireless_*
 cp $H/etc/config/network_$dev files/etc/config/network
-cp $H/etc/config/wireless_$dev files/etc/config/wireless
-if [ $publish -eq 0 ]; then
+if [ $wired -eq 1 ]; then
+  :   # no radio: no wireless config, no secrets, nothing to switch off
+elif [ $publish -eq 0 ]; then
+  cp $H/etc/config/wireless_$dev files/etc/config/wireless
   # literal (no sed escaping issues) placeholder substitution
   awk '
     function rep(s, tok, val,   i) { while ((i = index(s, tok))) s = substr(s,1,i-1) val substr(s,i+length(tok)); return s }
@@ -73,6 +137,7 @@ if [ $publish -eq 0 ]; then
   ' files/etc/config/wireless > files/etc/config/wireless.new && mv files/etc/config/wireless.new files/etc/config/wireless
   if grep -q '__[A-Z_]*_KEY__' files/etc/config/wireless; then die "unreplaced secret placeholder left in wireless config"; fi
 else
+  cp $H/etc/config/wireless_$dev files/etc/config/wireless
   grep -q '__MESH_KEY__' files/etc/config/wireless || die "publish build is missing its placeholders (would a real key be inside?)"
   # The placeholders are valid 8+ character passphrases that anyone can read in this repo. An update keeps
   # the node's own wireless config, so this file is only ever used after a factory reset. Ship it with every
@@ -85,7 +150,9 @@ else
 fi
 
 # a freshly flashed node must not hand out DHCP leases until lookforparent.sh knows it is the hub
-# (stock lan DHCP is on; lookforparent.sh removes 'ignore' on the hub and sets it on nodes)
+# (stock lan DHCP is on; lookforparent.sh removes 'ignore' on the hub and sets it on nodes).
+# A wired hub IS the hub from the first boot, so it keeps the stock file; its first-boot script sets the range.
+if [ $wired -eq 0 ]; then
 DHCP_STOCK=package/network/services/dnsmasq/files/dhcp.conf
 [ -f $DHCP_STOCK ] || die "cannot find stock $DHCP_STOCK (is this an OpenWrt tree?)"
 awk '
@@ -94,6 +161,7 @@ awk '
   END { if (!done) exit 1 }
 ' $DHCP_STOCK > files/etc/config/dhcp || die "stock dhcp config has no lan stanza to patch"
 grep -q "option ignore" files/etc/config/dhcp || die "failed to add DHCP ignore to lan"
+fi
 
 mkdir -p files/root; cp -r $H/script files/root/
 mkdir -p files/usr/lib/lua/luci/controller/myapp; cp $H/haas_mesh_tab.lua files/usr/lib/lua/luci/controller/myapp/
@@ -109,6 +177,33 @@ mkdir -p files/lib/upgrade/keep.d; cp $H/keep.d/ssh files/lib/upgrade/keep.d/
 mkdir -p files/etc/haasmesh
 echo "$HAASMESH_VERSION" > files/etc/haasmesh/version                # compared by script/updatefirmware.sh
 echo "$HAASMESH_VERSION" > haasmesh-version.txt                      # feed this file to script/signrelease.sh
+
+# image contents for every device, then per-device ones, then OpenWrt source patches
+[ ! -d "$H/device/common" ] || cp -r "$H/device/common/." files/
+[ ! -d "$H/device/$dev" ] || cp -r "$H/device/$dev/." files/
+
+# ---- presets (local images only): what would otherwise be typed on each node after flashing.
+# first-boot handling: device/common/etc/uci-defaults/80-haasmesh-preset and script/apssid.sh
+if [ $publish -eq 0 ]; then
+  umask_old=$(umask); umask 077
+  mkdir -p files/etc/dropbear
+  { [ -z "$SSH_PUBKEY" ] || printf '%s\n' "$SSH_PUBKEY"; cat "$MESHKEY.pub"; } > files/etc/dropbear/authorized_keys
+  chmod 700 files/etc/dropbear; chmod 600 files/etc/dropbear/authorized_keys
+  if [ $wired -eq 1 ]; then      # the hub holds the private half
+    mkdir -p files/root/.ssh; chmod 700 files/root/.ssh
+    cp "$MESHKEY" files/root/.ssh/id_rsa; cp "$MESHKEY.pub" files/root/.ssh/id_rsa.pub
+    chmod 600 files/root/.ssh/id_rsa
+  fi
+  if [ -n "$ROOT_PW" ]; then
+    printf '%s\n' "$ROOT_PW" | openssl passwd -6 -stdin > files/etc/haasmesh/rootpw.hash || die "could not hash ROOT_PW"
+    grep -q '^\$6\$' files/etc/haasmesh/rootpw.hash || die "openssl did not produce a SHA-512 password hash"
+    chmod 600 files/etc/haasmesh/rootpw.hash
+  fi
+  umask "$umask_old"
+  [ -z "$AP_SSID" ] || printf '%s\n' "$AP_SSID" > files/etc/haasmesh/ap_ssid
+  [ -z "$TIMEZONE" ] || printf '%s\n%s\n' "$TIMEZONE" "$TZRULE" > files/etc/haasmesh/timezone
+fi
+if [ -d "$H/buildpatch/$dev" ]; then cp -r "$H/buildpatch/$dev/." . ; echo "Applied source patches from $H/buildpatch/$dev"; fi
 
 if grep -q CHANGE_ME files/etc/haasmesh/firmware.pub 2>/dev/null; then
   echo "WARNING: etc/haasmesh/firmware.pub is still the placeholder; nodes built now cannot self-update firmware." >&2
@@ -133,4 +228,5 @@ case " $COMMON_DEVICES " in
 esac
 if [ $publish -eq 1 ]; then echo "RELEASE image ($HAASMESH_VERSION): placeholders kept, radios off by default, safe to publish; flash only with config kept."
   echo "Build it with:  make -j\$(nproc) EXTRA_IMAGE_NAME=release   (signrelease.sh only accepts files named ...-release-...)"
+elif [ $wired -eq 1 ]; then echo "LOCAL image ($HAASMESH_VERSION): holds the mesh-management PRIVATE KEY (root on every node) and any root password hash. Do NOT upload this image; treat its SD card the same way."
 else echo "LOCAL image ($HAASMESH_VERSION): secrets are baked in. Do NOT upload this image."; fi

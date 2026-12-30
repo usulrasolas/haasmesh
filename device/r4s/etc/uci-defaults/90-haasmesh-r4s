@@ -1,0 +1,44 @@
+#!/bin/sh
+# First boot of the haasmesh NanoPi R4S. OpenWrt also runs this after every firmware update,
+# so each block does nothing once its work is present in the kept configuration.
+BOARD_JSON=${HAASMESH_BOARD_JSON:-/etc/board.json}
+
+valid_mac() { echo "$1" | grep -qiE '^([0-9a-f]{2}:){5}[0-9a-f]{2}$'; }
+setonce() { [ -n "$(uci -q get "$1")" ] || uci set "$1=$2"; }   # setonce <config.section.option> <value>
+
+# 1. Stable MAC addresses. OpenWrt derives them from the SD card's ID into board.json but only
+#    writes them into a network config it generated itself; ours is shipped, so copy them here.
+#    The backhaul port gets 00: + the last five octets, the scheme fixbatethmac.sh uses on other nodes.
+wan_mac=$(jsonfilter -i "$BOARD_JSON" -e '@.network.wan.macaddr' 2>/dev/null)
+lan_mac=$(jsonfilter -i "$BOARD_JSON" -e '@.network.lan.macaddr' 2>/dev/null)
+if valid_mac "$wan_mac"; then setonce network.wan_dev.macaddr "$wan_mac"; fi
+if valid_mac "$lan_mac"; then
+  setonce network.eth1_dev.macaddr "$lan_mac"
+  setonce network.eth1_lan.macaddr "$lan_mac"
+  setonce network.br_lan.macaddr "$lan_mac"     # the gateway address clients see; a bridge otherwise picks one per boot
+  setonce network.eth1_bh.macaddr "00:${lan_mac#*:}"
+fi
+
+# 2. Hub settings (the values lookforparent.sh gives a hub) and the service firewall zone.
+#    The zone doubles as the "already done" marker.
+if ! uci -q get firewall.haas_service >/dev/null; then
+  uci -q delete dhcp.lan.ignore
+  uci set dhcp.lan.start=20
+  uci set dhcp.lan.limit=230
+  uci set dhcp.lan.leasetime=12h
+  uci set dhcp.lan.ra=server
+  uci set dhcp.lan.dhcpv6=server
+  uci set dhcp.lan.ra_management=1
+  uci set dhcp.lan.force=1
+  uci set system.@system[0].hostname=MaxwellMesh_1
+  uci set luci.sauth.sessiontime=360000
+  # a laptop on the untagged service address may reach the R4S itself and nothing behind it
+  uci set firewall.haas_service=zone
+  uci set firewall.haas_service.name=service
+  uci add_list firewall.haas_service.network=service
+  uci set firewall.haas_service.input=ACCEPT
+  uci set firewall.haas_service.output=ACCEPT
+  uci set firewall.haas_service.forward=REJECT
+fi
+uci commit
+exit 0

@@ -1,0 +1,86 @@
+# NanoPi R4S, 1 GB model (OpenWrt 25.12): the wired gateway and fixed hub of the mesh. No radio.
+# eth0 = WAN (to the modem). eth1 = one cable to the rack switch, carrying:
+#   VLAN 10 tagged (eth1.10) = LAN, bridged with the mesh in br-lan
+#   VLAN 20 tagged (eth1.20) = batman-adv backhaul
+#   untagged                 = service address 192.168.3.1 (laptop cabled straight to the R4S)
+# MTU and MAC are set in the "config device" sections on purpose: netifd ignores them on an
+# interface whose device has its own section. The MACs are filled in on first boot
+# (device/r4s/etc/uci-defaults/90-haasmesh-r4s).
+
+config interface 'loopback'
+	option device 'lo'
+	option proto 'static'
+	option ipaddr '127.0.0.1'
+	option netmask '255.0.0.0'
+
+config globals 'globals'
+	option ula_prefix 'fd49:3716:1dd8::/48'
+
+config device 'wan_dev'
+	option name 'eth0'
+
+config device 'eth1_dev'
+	option name 'eth1'
+	option mtu '1560'
+
+config device 'eth1_lan'
+	option type '8021q'
+	option ifname 'eth1'
+	option vid '10'
+	option name 'eth1.10'
+	option mtu '1500'
+
+config device 'eth1_bh'
+	option type '8021q'
+	option ifname 'eth1'
+	option vid '20'
+	option name 'eth1.20'
+	option mtu '1560'
+
+config device 'br_lan'
+	option name 'br-lan'
+	option type 'bridge'
+	list ports 'eth1.10'
+	list ports 'bat0'
+
+config interface 'lan'
+	option device 'br-lan'
+	option proto 'static'
+	option ipaddr '192.168.2.1'
+	option netmask '255.255.255.0'
+	option ip6assign '60'
+
+config interface 'bat0'
+	option proto 'batadv'
+	option routing_algo 'BATMAN_IV'
+	option aggregated_ogms '1'
+	option ap_isolation '0'
+	option bonding '0'
+	option fragmentation '1'
+	option gw_mode 'off'
+	option log_level '0'
+	option orig_interval '1000'
+	option bridge_loop_avoidance '1'
+	option distributed_arp_table '1'
+	option multicast_mode '1'
+	option hop_penalty '10'
+	option isolation_mark '0x00000000/0x00000000'
+
+config interface 'bat_eth1'
+	option proto 'batadv_hardif'
+	option master 'bat0'
+	option device 'eth1.20'
+
+config interface 'service'
+	option device 'eth1'
+	option proto 'static'
+	option ipaddr '192.168.3.1'
+	option netmask '255.255.255.0'
+
+config interface 'wan'
+	option device 'eth0'
+	option proto 'dhcp'
+
+config interface 'wan6'
+	option device 'eth0'
+	option proto 'dhcpv6'

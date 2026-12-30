@@ -5,3 +5,7 @@ firmware.sec
 *.sec
 files/
 release/
+
+# plan-execution scratch
+.superpowers/
+.haasmesh-meshkey*

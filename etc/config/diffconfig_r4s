@@ -1,0 +1,4 @@
+# NanoPi R4S, 1 GB DDR3 model (needs the bootloader patch in buildpatch/r4s; see README)
+CONFIG_TARGET_rockchip=y
+CONFIG_TARGET_rockchip_armv8=y
+CONFIG_TARGET_rockchip_armv8_DEVICE_friendlyarm_nanopi-r4s=y

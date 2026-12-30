@@ -9,3 +9,4 @@ release/
 # plan-execution scratch
 .superpowers/
 .haasmesh-meshkey*
+scripts-release/

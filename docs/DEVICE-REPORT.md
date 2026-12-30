@@ -30,7 +30,7 @@ Each device has a radio role, so the mesh link and the 5 GHz clients share a cha
 | The other RT3200s (`rt3200`) and cabled Lumas (`luma`) | **Clients only**, 40 MHz, channel 36, 44 or 157. No Wi-Fi mesh. | Clients, 20 MHz |
 | Luma in the master bedroom, no cable (`lumamesh`) | Mesh link + clients on channel 149, 40 MHz. The mesh is its only link. | Clients, 20 MHz |
 | RT3200 in the server/mud room (`rt3200mesh`) | Mesh link + clients on channel 149, 40 MHz | Clients, 20 MHz |
-| Washroom unit at the core of the house, cabled (`rt3200mesh` or `lumamesh`, by its model) | Mesh link + clients on channel 149, 40 MHz. The indoor mesh radio closest to the master bedroom. | Clients, 20 MHz |
+| RT3200 in the washroom at the core of the house, cabled (`rt3200mesh`) | Mesh link + clients on channel 149, 40 MHz. The indoor mesh radio closest to the master bedroom. | Clients, 20 MHz |
 | R4S | no radio | no radio |
 
 | Channel | Frequencies | Used for |
@@ -82,7 +82,7 @@ is off (`mesh_fwding 0`) because batman-adv does the routing. Peers weaker than 
 | LED | `red:power` is used by "flash LED"; WAN and LAN LEDs show link activity |
 | Factory reset | Returns to what the installed image holds: a complete hub on a local image; on a release image a hub without root password or mesh-management key (runbook 3e) |
 
-### 3.2 Belkin RT3200 / Linksys E8450 (UBI): three units, house. Two with the `rt3200` image, one (server/mud room) with `rt3200mesh`.
+### 3.2 Belkin RT3200 / Linksys E8450 (UBI): three units, house. Two with `rt3200mesh` (server/mud room, washroom), one with `rt3200`.
 | | |
 |---|---|
 | Build names / target | `rt3200` and `rt3200mesh` (same packages and ports, different radio role; one release image serves both) / `mediatek/mt7622`, profile `linksys_e8450-ubi`, board name `linksys,e8450-ubi` |
@@ -95,7 +95,7 @@ is off (`mesh_fwding 0`) because batman-adv does the routing. Peers weaker than 
 | `wan` | Leave empty. The R4S is the only gateway and hub. |
 | Wired speed | 1 Gbit/s |
 
-### 3.3 Luma WRTQ-329ACN: three or four units, house. Two or three cabled (`luma`), one in the master bedroom without a cable (`lumamesh`).
+### 3.3 Luma WRTQ-329ACN: four units, house. Three cabled (`luma`), one in the master bedroom without a cable (`lumamesh`).
 | | |
 |---|---|
 | Build names / target | `luma` and `lumamesh` (same packages and ports, different radio role; one release image serves both) / `ipq40xx/generic`, profile `luma_wrtq-329acn`, board name `luma,wrtq-329acn` |
@@ -145,10 +145,10 @@ is off (`mesh_fwding 0`) because batman-adv does the routing. Peers weaker than 
 | Web interface | LuCI on the LAN only, over HTTPS (port 443, a self-signed certificate per node, so the browser warns once) and still over HTTP (port 80, which joining nodes use to fetch the node list; a password typed there is readable by anyone with the Wi-Fi key). Session time-out is raised to 100 hours on the hub and on joined nodes (from the original project). The page that runs commands answers only a POST carrying the session's token. |
 | Open on the LAN without a login | the static pages on port 80 (node list `/allnodes.txt`, mesh map), `/cgi-bin/newhaasnode` (adds a node address `.2` to `.17` to the hub's list and nothing else; used by joining nodes), `iperf3` server on port 5201 on every node, alfred (mesh information exchange, no password). **Any device on the LAN or Wi-Fi can write to alfred and call the join page.** The scripts therefore accept nothing from them but well-formed node addresses and MAC addresses, and escape what goes into the map page; what such a device can still do is make the monitor tab and the map show false entries, occupy all 16 node numbers so that a new node cannot join until you remove them, add a false node entry that blocks a Wi-Fi or mesh change until you repeat it with `force`, or blank the map with malformed data. |
 | From the internet | Only the R4S faces it; see its firewall row in 3.1. No port forwards, no remote management. |
-| Firmware updates | Signed: nodes verify a usign (Ed25519) signature over the checksum list, then the image checksum, then dry-run it, never install an equal or older release, and only take the image for their own board. **The signing key in the repository is still the placeholder: commit your real public key before building, or nodes cannot update themselves.** |
-| Script updates | Not signed: "Update these scripts from github" runs this repository's `master` as root on every node. Whoever controls the GitHub account controls the mesh. |
+| Firmware updates | From the hub, all nodes download and check first and flash only if every one succeeded, the hub last. Signed: nodes verify a usign (Ed25519) signature over the checksum list, then the image checksum, then dry-run it, never install an equal or older release, and only take the image for their own board. **The signing key in the repository is still the placeholder: commit your real public key before building, or nodes cannot update themselves.** |
+| Script updates | Signed with the firmware key: a node installs only a scripts release made with `script/signscripts.sh` (signature over the checksum list, then checksums, never an equal or older release, never older than its firmware). A push to GitHub alone changes nothing on the nodes. |
 | Installed but not configured | OpenVPN, banIP (both off until you set them up) |
-| Known weaknesses that remain | One Wi-Fi passphrase for everyone, no guest network, and management frame protection off: a guest's phone is on the same network as the nodes' login pages. Script updates are unsigned (row above). Every node has the same root password, and the mesh-management key cannot be replaced by an update, only by re-flashing local images. The old Wi-Fi passphrase is in this repository's public history: never reuse it. |
+| Known weaknesses that remain | One Wi-Fi passphrase for everyone, no guest network, and management frame protection off: a guest's phone is on the same network as the nodes' login pages. SSH accepts passwords as well as keys (kept on purpose: with keys only, a lost key means a reset on every unit). Every node has the same root password, and the mesh-management key cannot be replaced by an update, only by re-flashing local images. The old Wi-Fi passphrase is in this repository's public history: never reuse it. |
 | Removed | `luci-app-commands` (unused; had a cross-site flaw fixed after 25.12.7) |
 | Web interface version | LuCI pinned to commit `1d5ca2b3` (security fixes newer than 25.12.7) |
 

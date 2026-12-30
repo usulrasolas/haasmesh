@@ -47,7 +47,7 @@
   <label for="apchange">and Password:</label> <input type="text" id="meshpass" value="">
   <input type="button" value="Change Hidden Mesh Name and Password" onclick="changemeshnamepass()"><br>
 </form>
-<pre id="commandout">Command output here</pre>
+<input type="button" value="Show progress" onclick="showprogress('commandout')"><pre id="commandout">Command output here</pre>
 
 <br>
 <h3>Other misc setup</h3>
@@ -57,7 +57,7 @@
   <br>
 <br>
 </form>
-<pre id="othercommandout">Command output here</pre>
+<input type="button" value="Show progress" onclick="showprogress('othercommandout')"><pre id="othercommandout">Command output here</pre>
 
 <br>
 
@@ -90,19 +90,19 @@ function noderefresh(){
 function changenodepass(){
   if (confirm("Do you really want to change the root login password?")){
   document.getElementById("commandout").innerHTML="working...";
-  postcmd("/root/script/setpasswds.sh "+shq(document.getElementById("nodepass").value),"commandout");
+  postcmdtext("/root/script/setpasswds.sh "+shq(document.getElementById("nodepass").value),"commandout");
   }
 }
 function changeapssidpass(){
   if (confirm("Do you really want to change the access point SSID and password?")){
   document.getElementById("commandout").innerHTML="working...";
-  postcmd("/root/script/setapssidpw.sh "+shq(document.getElementById("apssid").value)+" "+shq(document.getElementById("appass").value),"commandout");
+  postcmdtext("/root/script/bg.sh /root/script/setapssidpw.sh "+shq(document.getElementById("apssid").value)+" "+shq(document.getElementById("appass").value),"commandout");
   }
 }
 function changemeshnamepass(){
   if (confirm("Do you really want to change the hidden mesh name and password?")){
   document.getElementById("commandout").innerHTML="working...";
-  postcmd("/root/script/setmeshssidpw.sh "+shq(document.getElementById("meshname").value)+" "+shq(document.getElementById("meshpass").value),"commandout");
+  postcmdtext("/root/script/bg.sh /root/script/setmeshssidpw.sh "+shq(document.getElementById("meshname").value)+" "+shq(document.getElementById("meshpass").value),"commandout");
   }
 }
 
@@ -120,58 +120,58 @@ function removeNode(n) {
 }
 function flashNode(n) {
   document.getElementById("othercommandout").innerHTML="Trying to flash LED on node "+n+"...";
-  postcmd("/root/script/flashlednode.sh "+n,"othercommandout");
+  postcmdtext("/root/script/flashlednode.sh "+n,"othercommandout");
 }
 
 function myTraceall() {
   document.getElementById("traceall").innerHTML="working...";
-  postcmd("/root/script/traceall.sh","traceall");
+  postcmdtext("/root/script/traceall.sh","traceall");
 }
 function myBatctlo() {
   document.getElementById("batctlo").innerHTML="working...";
-  postcmd("/root/script/batctlo.sh","batctlo");
+  postcmdtext("/root/script/batctlo.sh","batctlo");
 }
 function myDownload() {
   document.getElementById("download").innerHTML="working...";
-  postcmd("/root/script/speed_download.sh","download");
+  postcmdtext("/root/script/speed_download.sh","download");
 }
 function mySpeedtest() {
   document.getElementById("speedtest").innerHTML="working...";
-  postcmd("/root/script/speedtest.sh","speedtest");
+  postcmdtext("/root/script/speedtest.sh","speedtest");
 }
 function myBandwidth() {
   document.getElementById("bandwidth").innerHTML="working...";
-  postcmd("/root/script/speednodes.sh","bandwidth");
+  postcmdtext("/root/script/speednodes.sh","bandwidth");
 }
 
 function updatehaasmesh() {
   if (confirm("Do you really want to update the scripts (on all nodes if this is a hub!)?")){ 
     document.getElementById("othercommandout").innerHTML="working...";
-    postcmd("/root/script/foreachnodeparallel.sh \" /root/script/updatehaasmesh.sh \" ","othercommandout");
+    postcmdtext("/root/script/bg.sh /root/script/foreachnodeparallel.sh \" /root/script/updatehaasmesh.sh \" ","othercommandout");
   }
 }
 function factoryreset() {
   if (confirm("FACTORY RESET (on ALL NODES, the hub included, if this is the hub)?\n\nEvery node goes back to what its installed image holds. After a firmware update from a release that means: Wi-Fi OFF, no root password, and the hub loses its keys to the nodes. A node without a cable (master bedroom, barn, garage/shed) can then only be recovered on site by re-flashing your local image.\n\nReally reset?")){ 
     document.getElementById("othercommandout").innerHTML="working...";
-    postcmd("/root/script/foreachnodeparallel.sh \" /root/script/factoryreset10s.sh & \" ","othercommandout");
+    postcmdtext("/root/script/foreachnodeparallel.sh \" /root/script/factoryreset10s.sh & \" ","othercommandout");
   }
 }
 function rebootnode() {
   if (confirm("Do you really want to reboot (on ALL NODES if this is a hub!)?")){ 
     document.getElementById("othercommandout").innerHTML="working...";
-    postcmd("/root/script/foreachnodeparallel.sh \" /root/script/reboot10s.sh & \" ","othercommandout");
+    postcmdtext("/root/script/foreachnodeparallel.sh \" /root/script/reboot10s.sh & \" ","othercommandout");
   }
 }
 function updatefirmware() {
-  if (confirm("Do you really want to update the firmware (on ALL NODES if this is a hub!)?")){ 
+  if (confirm("Update the firmware (on ALL NODES if this is the hub)?\n\nEvery node first downloads and checks its image. Only if all succeed do they flash and reboot, the hub last. The mesh is down for a few minutes.")){ 
     document.getElementById("othercommandout").innerHTML="working...";
-    postcmd("/root/script/foreachnodeparallel.sh \" /root/script/updatefirmware.sh \" ","othercommandout");
+    postcmdtext("/root/script/bg.sh /root/script/updateall.sh","othercommandout");
   }
 }
 
 function myLogtails() {
   document.getElementById("logtails").innerHTML="working...";
-  postcmd("/root/script/foreachnode.sh \"logread|tail\" ","logtails");
+  postcmdtext("/root/script/foreachnode.sh \"logread|tail\" ","logtails");
 }
 function myMap() {
   document.getElementById("map").innerHTML="working...";
@@ -185,6 +185,14 @@ function postcmd(cmd,elem) {
         document.getElementById(elem).innerHTML = x.response ;
     });
 }
+// for command output that is plain text: it can contain names chosen by other devices (host names, log lines),
+// so it is shown as text and never read as HTML
+function postcmdtext(cmd,elem) {
+    (new XHR()).post("<%=luci.dispatcher.build_url("admin", "haas_mesh_tab", "webcmd")%>", {"cmd":cmd}, function(x) {
+        document.getElementById(elem).textContent = x.response ;
+    });
+}
+function showprogress(elem) { postcmdtext("/root/script/bg.sh --show",elem); }
 function postcmdval(cmd,elem) {
     (new XHR()).post("<%=luci.dispatcher.build_url("admin", "haas_mesh_tab", "webcmd")%>", {"cmd":cmd}, function(x) {
         document.getElementById(elem).value = x.response ;

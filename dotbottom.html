@@ -8,7 +8,8 @@ txt2=txt2.replaceAll('",' , '":')
 txt2=txt2.replaceAll('\x0a','|')
 txt2='{ "vis2" : [  ' +txt2+ ' ] }'
 if (haasdebug) console.log(txt2)
-var obj2 = JSON.parse(txt2)
+// the Wi-Fi strength records come from every node unchecked: one bad record must not blank the whole map
+var obj2; try { obj2 = JSON.parse(txt2) } catch (e) { obj2 = { "vis2" : [] } }
 if (haasdebug) console.log("Num nodes reporting: "+ obj2.vis2.length )
 for (x in obj2.vis2) {
   for (y in obj2.vis2[x]) {

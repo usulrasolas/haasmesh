@@ -73,6 +73,22 @@ else
   echo "SKIP - map page checks (need node and playwright with Chromium)"
 fi
 
+if command -v node >/dev/null 2>&1 && node -e "require('playwright')" 2>/dev/null; then
+  # one malformed Wi-Fi strength record must not blank the map
+  cat > "$VIS" <<'X'
+{ "source_version" : "2025.4", "algorithm" : 4, "vis" : [
+{ "primary" : "aa:bb:cc:00:00:01", "neighbors" : [ { "router" : "aa:bb:cc:00:00:01", "neighbor" : "aa:bb:cc:00:00:02", "metric" : "1.016" } ], "clients" : [ ] },
+{ "primary" : "aa:bb:cc:00:00:02", "neighbors" : [ { "router" : "aa:bb:cc:00:00:02", "neighbor" : "aa:bb:cc:00:00:01", "metric" : "1.000" } ], "clients" : [ ] }
+] }
+X
+  printf '%s\n' '{ "aa:bb:cc:00:00:01", "bro"ken \\ record\x0a" },' > "$A67"; : > "$HAASMESH_LEASES"
+  map; node "$REPO/tests/map_page_check.js" "$TMP/site/www/dotbat.html" > "$TMP/out" 2>&1; rc=$?
+  [ $rc -eq 0 ] || cat "$TMP/out"
+  check "a malformed Wi-Fi strength record does not blank the map" test $rc -eq 0
+fi
+check  "plain-text command output is shown as text, never as HTML" sh -c "test \$(grep -c 'postcmdtext(\"/root/script' '$REPO/monitor_tab.htm') -ge 12"
+refute "only our own HTML builders may fill a page element as HTML" sh -c "grep -E '^[[:space:]]*postcmd\(' '$REPO/monitor_tab.htm' | grep -vqE 'nodeshtml.sh|internethtml.sh|makebatmap.sh|removenode.sh'"
+
 # ---- the hub must not hand passwords to a machine that merely claims a node's address
 check  "ssh refuses a host whose key changed, and learns new ones once" grep -qiE "^[[:space:]]*StrictHostKeyChecking[[:space:]]+accept-new" "$REPO/etc/ssh/ssh_config"
 refute "ssh is not told to trust any host key" grep -qiE "^[[:space:]]*StrictHostKeyChecking[[:space:]]+no" "$REPO/etc/ssh/ssh_config"

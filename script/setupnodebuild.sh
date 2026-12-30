@@ -3,7 +3,7 @@
 #
 #   cd openwrt
 #   export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)      # ONE value for every device of a release
-#   haasmesh/script/setupnodebuild.sh [--publish] <rt3200|luma|ea8300|ew72|r4s>
+#   haasmesh/script/setupnodebuild.sh [--publish] <rt3200|rt3200mesh|luma|ea8300|ew72|r4s>
 #   make -j$(nproc)                               # with --publish: make -j$(nproc) EXTRA_IMAGE_NAME=release
 #
 # Two kinds of image:
@@ -33,7 +33,7 @@
 #                     haasmesh/buildpatch/<dev>/ is copied over the OpenWrt tree (source patches)
 set -e
 H=haasmesh
-COMMON_DEVICES="rt3200 luma ea8300 ew72 r4s"
+COMMON_DEVICES="rt3200 rt3200mesh luma ea8300 ew72 r4s"
 WIRED_HUB_DEVICES="r4s"
 # LuCI feed commit this repo was reviewed against (security fixes newer than the v25.12.7 pin)
 LUCI_PIN=${HAASMESH_LUCI_PIN:-1d5ca2b3b30b378cb4147f9c0cb4d827e5bf7473}
@@ -44,9 +44,16 @@ if [ "$1" = "--publish" ]; then publish=1; shift; fi
 dev=$1
 [ -n "$dev" ] || die "usage: $0 [--publish] <device>   (run from the openwrt directory)"
 [ -d "$H/etc/config" ] || die "run from the openwrt directory that contains $H/"
+# A build name can be a variant of a device: same hardware, packages and ports, different radio role.
+#   rt3200mesh = the one RT3200 that keeps the Wi-Fi mesh (wireless_rt3200mesh); everything else from rt3200.
+base=$dev
+case "$dev" in rt3200mesh) base=rt3200;; esac
+if [ $publish -eq 1 ] && [ "$base" != "$dev" ]; then
+  die "there is one release image per board: use --publish $base (an update keeps each unit's own wireless config, so a $dev unit stays one)"
+fi
 wired=0
 case " $WIRED_HUB_DEVICES " in *" $dev "*) wired=1;; esac
-[ -f "$H/etc/config/network_$dev" ] || die "no network_ config for '$dev'"
+[ -f "$H/etc/config/network_$base" ] || die "no network_ config for '$base'"
 [ $wired -eq 1 ] || [ -f "$H/etc/config/wireless_$dev" ] || die "no wireless_ config for '$dev'"
 
 # ---- LuCI feed must be at the reviewed commit (README, "Building images")
@@ -125,7 +132,7 @@ mkdir -p files/etc
 cp -r $H/etc/* files/etc/
 # only this device's configs belong on the node
 rm -f files/etc/config/diffconfig_* files/etc/config/network_* files/etc/config/wireless_*
-cp $H/etc/config/network_$dev files/etc/config/network
+cp $H/etc/config/network_$base files/etc/config/network
 if [ $wired -eq 1 ]; then
   :   # no radio: no wireless config, no secrets, nothing to switch off
 elif [ $publish -eq 0 ]; then
@@ -138,7 +145,7 @@ elif [ $publish -eq 0 ]; then
   if grep -q '__[A-Z_]*_KEY__' files/etc/config/wireless; then die "unreplaced secret placeholder left in wireless config"; fi
 else
   cp $H/etc/config/wireless_$dev files/etc/config/wireless
-  grep -q '__MESH_KEY__' files/etc/config/wireless || die "publish build is missing its placeholders (would a real key be inside?)"
+  grep -q '__AP_KEY__' files/etc/config/wireless || die "publish build is missing its placeholders (would a real key be inside?)"
   # The placeholders are valid 8+ character passphrases that anyone can read in this repo. An update keeps
   # the node's own wireless config, so this file is only ever used after a factory reset. Ship it with every
   # radio off, so a reset node does not open an access point with a publicly known key.
@@ -203,7 +210,7 @@ if [ $publish -eq 0 ]; then
   [ -z "$AP_SSID" ] || printf '%s\n' "$AP_SSID" > files/etc/haasmesh/ap_ssid
   [ -z "$TIMEZONE" ] || printf '%s\n%s\n' "$TIMEZONE" "$TZRULE" > files/etc/haasmesh/timezone
 fi
-if [ -d "$H/buildpatch/$dev" ]; then cp -r "$H/buildpatch/$dev/." . ; echo "Applied source patches from $H/buildpatch/$dev"; fi
+if [ -d "$H/buildpatch/$base" ]; then cp -r "$H/buildpatch/$base/." . ; echo "Applied source patches from $H/buildpatch/$base"; fi
 
 if grep -q CHANGE_ME files/etc/haasmesh/firmware.pub 2>/dev/null; then
   echo "WARNING: etc/haasmesh/firmware.pub is still the placeholder; nodes built now cannot self-update firmware." >&2
@@ -212,10 +219,10 @@ fi
 # ---- .config
 case " $COMMON_DEVICES " in
   *" $dev "*)
-    cat $H/etc/config/diffconfig_common $H/etc/config/diffconfig_$dev > .config
+    cat $H/etc/config/diffconfig_common $H/etc/config/diffconfig_$base > .config
     make defconfig
     # fail if OpenWrt silently dropped anything we asked for
-    for f in common $dev; do
+    for f in common $base; do
       grep -E '^(CONFIG_[A-Za-z0-9_.+-]+=[ym]|# CONFIG_[A-Za-z0-9_.+-]+ is not set)$' $H/etc/config/diffconfig_$f | while read -r line; do
         grep -qxF "$line" .config || echo "DROPPED: $line"
       done

@@ -1,11 +1,15 @@
 # The two Wi-Fi passphrases below are build-time placeholders, filled in by script/setupnodebuild.sh.
+# Luma: wired house node. Both radios serve clients; no Wi-Fi mesh (backhaul is the cable).
+# 5 GHz clients at 40 MHz on 36, 44 or 157, away from the mesh on 149.
+# 2.4 GHz and (where there is no mesh on it) the 5 GHz client channel are assigned from the node number when the
+# node joins (script/setchannels.sh); the channels here are only the starting values.
 
 config wifi-device 'radio0'
 	option type 'mac80211'
 	option path 'platform/soc/a000000.wifi'
 	option band '2g'
-	option htmode 'HT40'
-	option channel 'auto'
+	option htmode 'HT20'
+	option channel '1'
 	option country 'US'
 
 config wifi-iface 'ap_2g_1'
@@ -23,20 +27,9 @@ config wifi-device 'radio1'
 	option type 'mac80211'
 	option path 'platform/soc/a800000.wifi'
 	option band '5g'
-	option htmode 'VHT80'
-	option channel '149'
+	option htmode 'VHT40'
+	option channel '36'
 	option country 'US'
-
-config wifi-iface 'mesh0'
-	option device 'radio1'
-	option mode 'mesh'
-	option mesh_rssi_threshold '-75'
-	option mesh_id 'HaasMesh'
-	option ifname 'mesh0'
-	option mesh_fwding '0'
-	option network 'bat_mesh0'
-	option key '__MESH_KEY__'
-	option encryption 'sae'
 
 config wifi-iface 'ap_5g_1'
 	option device 'radio1'

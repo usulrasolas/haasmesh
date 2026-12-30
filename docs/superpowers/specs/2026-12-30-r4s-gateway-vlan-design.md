@@ -1,6 +1,6 @@
 # NanoPi R4S gateway, LAN/backhaul VLANs, and pre-deploy dependency bumps
 
-Status: draft for owner approval. Nothing here is built or flashed yet.
+Status: approved, built and merged. This is the design record as approved; where later work changed a detail (a second mesh variant `lumamesh`, the washroom mesh unit, the security hardening after the audits), RUNBOOK.md and docs/DEVICE-REPORT.md are the current reference.
 Tags: **[owner]** = decided or stated by the owner. **[call]** = design choice, open to correction.
 **[verify]** = not provable without the hardware; has a check in "Acceptance checks".
 

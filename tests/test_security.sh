@@ -87,4 +87,9 @@ check  "removenode.sh forgets that node's host key, so a re-flashed unit is acce
 printf '192.168.2.3\n' > "$WWW/allnodes.txt"; : > "$KG"
 refute "removenode.sh refuses anything but a node number" sh "$S2/removenode.sh" '3:/d;s/.*/x/;#'
 check  "a refused removal changes nothing" grep -qx 192.168.2.3 "$WWW/allnodes.txt"
+# ---- the page that runs commands as root must only answer a POST that carries the login session's token
+L="$REPO/haas_mesh_tab.lua"
+check  "webcmd requires POST and the session token (LuCI post())" grep -qE 'entry\(\{"admin", "haas_mesh_tab", "webcmd"\}, post\("webcmd"\)\)' "$L"
+refute "webcmd is not reachable by a plain link (call())" grep -q 'call("webcmd")' "$L"
+refute "the monitor tab never sends a command by GET" grep -qE "XHR\(\)\)\.get|XHR\.get|\.poll\(" "$REPO/monitor_tab.htm"
 finish

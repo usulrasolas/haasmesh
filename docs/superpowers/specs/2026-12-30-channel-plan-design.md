@@ -1,6 +1,6 @@
 # Channel plan: stop the mesh and the clients sharing one channel
 
-Status: draft for owner approval. Nothing here is built yet. Builds on the merged R4S/VLAN work.
+Status: approved, built and merged. This is the design record as approved; where later work changed a detail (a second mesh variant `lumamesh`, the washroom mesh unit, the security hardening after the audits), RUNBOOK.md and docs/DEVICE-REPORT.md are the current reference.
 Tags: **[owner]** = decided by the owner. **[call]** = design choice, open to correction. **[verify]** = only hardware can confirm.
 
 ## Why

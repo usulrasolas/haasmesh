@@ -5,7 +5,9 @@ function index()
 entry({"admin", "haas_mesh_tab"}, firstchild(), "HaasMesh", 60).dependent=false  
 entry({"admin", "haas_mesh_tab", "tab_from_view"}, template("myapp/monitor_tab"), "Monitor", 1)
 --entry({"admin", "system", "tab_from_view"}, template("myapp/monitor_tab"), "Monitor", 8)
-entry({"admin", "haas_mesh_tab", "webcmd"}, call("webcmd"))
+-- post(): LuCI answers only a POST that carries this login session's token, so a link or a page on
+-- another site cannot make a logged-in browser run a command here
+entry({"admin", "haas_mesh_tab", "webcmd"}, post("webcmd"))
 end
 
 function webcmd()

@@ -5,6 +5,18 @@ Your fleet: NanoPi R4S (1 GB model; gateway, firewall and hub at the rack), 3x B
 Rack switches: Ubiquiti EdgeSwitch 48 750W (core), TP-Link TL-SG1024DE (optional expansion), TL-SG1016 (unmanaged, LAN only).
 The barn and the garage/shed reach the house over the Wi-Fi mesh only.
 
+**Units that carry the Wi-Fi mesh in the house** (each must get a mesh image and stay cabled to the switch, except the bedroom Luma):
+
+| Unit | Image | Why |
+|---|---|---|
+| House CF-EW72 (outdoor) | `ew72` | sees the barn and garage/shed CF-EW72s; all outdoor units see each other |
+| Server/mud-room RT3200 | `rt3200mesh` | second landing point for the outbuildings |
+| Washroom unit (core of the house) | `rt3200mesh` if it is an RT3200, `lumamesh` if it is a Luma (an EA8300 always meshes with `ea8300`) | the indoor mesh radio closest to the master bedroom |
+| Master-bedroom Luma (no cable, by the window) | `lumamesh` | its only link; it also sees the barn CF-EW72 and mostly the garage/shed one through the glass |
+
+Every other house unit gets the plain `rt3200` or `luma` image: cable only, both radios for clients.
+A mesh variant can be flashed on as many units as you like; the cost is that its 5 GHz radio shares channel 149 with the mesh.
+
 After the migration the R4S is the only hub (`192.168.2.1`). Any RT3200 that was the hub before becomes an ordinary node.
 
 Items marked **[unverified]** are things I could not test from here. Stop and check them on the first unit.
@@ -23,29 +35,48 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
    "Reset node(s) to factory state" in the monitor tab. On a node that has since self-updated to a release image, the reset also leaves
    **Wi-Fi off** (release images hold no real keys), no root password and none of your SSH keys: reach it by wire and re-flash a local image with
    `sysupgrade -n`. It is at `192.168.2.19` on a client port with no backhaul cable; with a backhaul cable it rejoins the hub and takes a free `.2`-`.17` address.
+   A **Luma** has no client port and, in that state, no Wi-Fi: carry it to the rack, cable it to a free backhaul port, wait for it to join, and reach it
+   from a LAN port at the address the monitor tab shows (no password is set, so `ssh root@192.168.2.N` logs straight in **[unverified]**).
    The R4S is a special case: see the end of section 3e. So is the server/mud-room RT3200: after a reset it must be re-flashed with the
    `rt3200mesh` local image specifically, or it comes back without its mesh radio role. The same holds for the master-bedroom Luma and `lumamesh`;
-   without its mesh role that Luma cannot join at all.
+   without its mesh role that Luma cannot join at all. The washroom unit needs its mesh variant again as well.
 
 8. **Never cable an old-firmware node to a new one, or to a backhaul switch port.** Wired mesh links have no password: the cable would join the
    old and the new mesh, with two hubs and overlapping addresses. Flash first, cable second.
 9. **One backhaul cable per node into the rack switch.** Both backhaul ports of a node carry the same MAC address; two cables from one node into
    the switch confuse it. The second backhaul port is for a direct link to another node (EA8300 to CF-EW72 in the barn).
-10. **Leave every node's `wan` socket empty.** The R4S is the only gateway. A fresh node that finds no hub but has a WAN address makes itself a second hub.
+10. **Leave every node's `wan` socket empty.** The R4S is the only gateway and the only hub; a node never makes itself one.
 11. **A node's client port never goes into a LAN port of the switch** (that makes a second path between the same networks). Wired clients plug
     into the switch's LAN ports or into a node's client ports.
 
-12. **Keep the house CF-EW72 and the server/mud-room RT3200 cabled to the switch.** They are the only bridges between the wired side and the Wi-Fi
-    mesh: the R4S has no radio, and the other house nodes no longer run the mesh on their radios. If both are down, the barn, the garage/shed and the master-bedroom Luma lose the house.
+12. **Keep the house CF-EW72, the server/mud-room RT3200 and the washroom unit cabled to the switch.** They are the bridges between the wired side
+    and the Wi-Fi mesh: the R4S has no radio, and the other house nodes do not run the mesh on their radios. If all three are down, the barn, the
+    garage/shed and the master-bedroom Luma lose the house.
 13. **A wired house node (`rt3200`, `luma`) has no Wi-Fi fallback.** It joins and works over its backhaul cable only; if the cable fails it is offline until fixed.
-14. **The master-bedroom Luma (`lumamesh`) has no cable: the Wi-Fi mesh is its only link.** It must be in range of a mesh radio in the house
-    (the house CF-EW72 or the server/mud-room RT3200). Flashing it with the plain `luma` image would leave it unable to join.
+14. **The master-bedroom Luma (`lumamesh`) has no cable: the Wi-Fi mesh is its only link.** It must be in range of a mesh radio: the washroom unit
+    indoors, or the barn and garage/shed CF-EW72s through its window. Flashing it with the plain `luma` image would leave it unable to join.
+
+15. **After re-flashing, resetting or replacing a unit that had already joined, run `script/removenode.sh <N>` on the R4S** (N = its old number,
+    or click its red dot in the monitor tab). That frees the number and makes the hub forget the unit's old SSH host key; without it the hub refuses
+    to talk to the unit at its old address, and numbers run out: there are 16 (`.2` to `.17`), and a fresh node waits at `.19` until one is free.
+16. **Change the Wi-Fi or mesh name or password only when every node is switched on and listed green.** The hub refuses the change while a node it
+    knows is unreachable, prepares it on every node, and only then lets them all switch together about a minute later. A node that misses a mesh
+    change can only be fixed on site. Afterwards put the new values in your secrets file and rebuild the local images, or the next node you flash
+    comes up with the old ones.
+17. **The web interface is at `https://192.168.2.N`.** The browser warns once per node about the certificate (each node makes its own, nobody signed it):
+    accept it. The address without the `s` still answers, but then the password crosses the Wi-Fi readable by anyone who has the Wi-Fi key.
 
 ## 1. Prepare (once, on your build machine)
+**Two machines.** The *build machine* compiles images (hours of CPU, about 30 GB of disk, Linux or WSL2). The *flashing laptop* (section 2b) carries
+the images to each unit. They can be the same Linux laptop. Copy the finished images to the laptop on a USB stick or with `scp`; never by a cloud
+drive or chat, because they contain your keys.
+
 1. Secrets file (outside the repo): see README, "Building images". **Pick new keys.** The old ones are in git history.
-   Add the optional presets there too (`ROOT_PW`, `SSH_PUBKEY`, `AP_SSID`, `TIMEZONE`): then every node comes up with its root password,
+   `ROOT_PW` is required: a node without a root password lets any device on your network in as root, so the build stops without it.
+   Add the other presets there too (`SSH_PUBKEY`, `AP_SSID`, `TIMEZONE`): then every node comes up with its root password,
    your SSH key, the real Wi-Fi name and the time zone already set, and the hub can command the nodes from the first boot.
-2. Signing key (not needed for the first flash, required for self-update later):
+2. Signing key (not needed for the first flash, required for self-update later). `usign` is built with OpenWrt: after the first `make` it is at
+   `staging_dir/host/bin/usign` in the openwrt directory, so do this step after your first build and before the builds you will flash.
    `usign -G -c "haasmesh firmware" -s firmware.sec -p firmware.pub`, keep `firmware.sec` private,
    put `firmware.pub` at `etc/haasmesh/firmware.pub` in the repo and **commit it before you build any image**
    (an image only trusts the key that was in the repo when it was built).
@@ -56,8 +87,32 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
    - `export HAASMESH_VERSION=$(date -u +%Y%m%d%H%M)` once, and use the same value for all seven builds.
    - The `r4s` image goes onto an SD card (section 3e). It has no Wi-Fi keys but does hold the mesh-management private key: keep it as private as the others.
    - Run `make` once per device. Re-run `setupnodebuild.sh <device>` before each build (it resets `files/` and `.config`).
-   - **CF-EW72:** if the build says the image is too big, drop the packages named in `etc/config/diffconfig_ew72`, rebuild.
+   - **CF-EW72:** it has the least flash. Today's image uses about three quarters of it; if a build ever says the image is too big, tell me
+     (the comment in `etc/config/diffconfig_ew72` says what has to change).
+   - The washroom unit uses the mesh variant for its model (table at the top). Label every image file and every unit with its build name.
+   - Local image files carry `local-keys-inside` in their names. The signing script refuses them, so they cannot end up in a release by mistake.
    - Images land in `bin/targets/*/*/` as `*-squashfs-sysupgrade.*`. Keep one per device type.
+
+## 1a. The old mesh: inventory and first contact
+Do this before anything is flashed. It tells you what each unit runs and proves you can get into every one of them.
+1. **You need, for the old mesh:** its Wi-Fi name and password, and the root password of its nodes. If a root password is lost, that unit needs a
+   5+ second reset before it can be flashed; what an old-firmware unit does after a reset (address, Wi-Fi name) is **[unverified]**, so reset one
+   only when you are next to it with a cable.
+2. **Old OpenWrt needs two extra ssh options.** The old nodes run OpenWrt 19.07-era `dropbear`, which only offers the `ssh-rsa` signature that
+   current OpenSSH switches off by default. Without the options you get "no matching host key type found". **[from the OpenSSH release notes; unverified on your units]**
+   ```bash
+   OLD="-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa"
+   ssh $OLD root@192.168.2.1                 # the old hub; from a laptop on the old Wi-Fi or a client port
+   scp -O $OLD <image> root@<node-ip>:/tmp/  # the same options when copying an image to an old node
+   ```
+   The new firmware needs neither option. If it turns out the old hub is the R4S itself on FriendlyWrt, plain `ssh root@192.168.2.1` works.
+3. **Inventory.** On the old hub (send me the output; it contains no passwords):
+   ```bash
+   /root/script/nodes.sh; for n in $(/root/script/nodes.sh); do echo "== $n"; ssh $n 'cat /tmp/sysinfo/board_name; grep DISTRIB_RELEASE /etc/openwrt_release; uci -q get wireless.ap_2g_1.ssid'; done
+   ```
+   Write on each unit: its room, its model, its old address, and the image it will get (`rt3200`, `rt3200mesh`, `luma`, `lumamesh`, `ea8300`, `ew72`).
+4. **Back up** each old node as rule 5 says, and note the modem's own address. If the modem hands out `192.168.2.x` or `192.168.3.x` addresses to the
+   R4S, tell me first: both ranges are used inside the mesh.
 
 ## 1b. Rack switches (before any node is cabled to them)
 The R4S sends two separate networks down its one LAN cable. The switch splits them onto different ports.
@@ -76,7 +131,7 @@ EdgeSwitch port map (change it if you like, then keep the diagram on the rack up
 | 2 | Trunk to the TL-SG1024DE (only if used) | off |
 | 3-12 | Backhaul: one port per house node | off |
 | 13 | Backhaul for the house CF-EW72 | 802.3af/at ("auto") |
-| 14-16 | Spare backhaul | off |
+| 14-16 | Spare backhaul, **switched off** until needed | off |
 | 17-48 | LAN: PCs, printers, the TL-SG1016 | off |
 
 **Why the frame size must be raised.** The backhaul carries packets of up to 1560 bytes. On the wire that is 1560 + 14 (header) + 4 (checksum) = 1578 bytes,
@@ -91,7 +146,9 @@ VLAN membership alone does not keep LAN and backhaul apart.
    `192.168.1.2` (give the laptop `192.168.1.100/24`). Log in with `ubnt` / `ubnt` and **change the password at once**. Update the firmware.
 2. **Before any router is plugged in**, check that no port is in 24 V passive PoE mode (`show poe port all`, or the PoE column of the port list in the web page).
    Passive mode puts 24 V on the cable whether or not the device wants it; the RT3200, EA8300, Luma and R4S are not built for that.
-3. Configure it from the **serial console only** (RJ45 console port, 115200 baud, a USB serial cable). Not over ssh or the web page: the
+3. Configure it from the **serial console only** (RJ45 console port, 115200 baud, a USB serial cable; on the laptop
+   `sudo apt install picocom`, then `sudo picocom -b 115200 /dev/ttyUSB0`, leave with Ctrl-A Ctrl-X; if the screen shows garbage try `-b 9600`).
+   The console logs you out after some idle minutes: log in and type `enable` again before pasting. Not over ssh or the web page: the
    commands take every port out of VLAN 1 while the switch's own address is still there, so a network session dies half-way and a power
    cycle then discards everything. The commands follow the EdgeSwitch CLI Command Reference; firmware versions differ a little **[unverified on this unit]**.
    - Log in, then type `enable` yourself (it may ask for a password; pasting past that prompt would lose a line).
@@ -99,6 +156,8 @@ VLAN membership alone does not keep LAN and backhaul apart.
      `show vlan 10` and `show vlan 20`: ports 1-2 are tagged members of both; ports 17-48 are untagged members of 10 only; ports 3-16 of 20 only.
      `show vlan port all`: ingress filtering is enabled on every port.
      `show poe port all`: only port 13 is in mode auto; every other port is shut down; none is in 24 V passive mode.
+   - Ports 14-16 are switched off, so an unused backhaul socket is not a way into the mesh. To use one: `configure`, `interface 0/14`,
+     `no shutdown`, `exit`, `exit`, `write memory confirm`.
 4. **Management last, typed by hand.** Type the lines of `switch/edgeswitch-48-management.cli` one at a time (do not paste: the first line may ask
    "Are you sure you want to continue? (y/n)", and a pasted next line would answer it wrongly). Answer `y`. `show network` must then show
    `192.168.2.250` and management VLAN 10. `write memory confirm` saves the configuration; without it a power cut undoes everything.
@@ -118,6 +177,11 @@ The CF-EW72s in the barn and the garage/shed keep the supplies they have. The CF
 ## 2. Bench island (before touching the live mesh)
 Goal: prove the images, the switch setup and the port layout on units you can reach, before the live mesh depends on them.
 The R4S is today's gateway, so testing its new card means a short internet outage: pick a quiet moment.
+
+**A bench unit does not go back.** Once flashed it has new firmware and new keys and cannot rejoin the old mesh, so the place it came from has
+no Wi-Fi until the cutover. Choose the bench units with that in mind: house units whose rooms can do without for a few days, and the EA8300 +
+CF-EW72 pair of ONE outbuilding (that building is offline until section 5 is done; the other outbuilding keeps working on the old mesh only
+as long as it can still reach an old house node). Only the R4S can go back, by putting its old card in.
 1. Set up the **EdgeSwitch** (section 1b) on the bench.
 2. Boot the **R4S** from the new card (section 3e) with its WAN on the modem and its LAN on switch port 1. It is the hub (`192.168.2.1`) at once.
    If it does not boot, put the old card back and stop: everything below needs a working hub.
@@ -134,7 +198,8 @@ The R4S is today's gateway, so testing its new card means a short internet outag
    Do the same with a Luma flashed as `lumamesh` and left without a cable: it must join (an address in `.2`-`.17`) over the mesh alone.
    With the `AP_SSID` preset, bench nodes broadcast your real Wi-Fi name as soon as they join. If the old mesh is still running nearby under the
    same name, phones may hop onto the bench: build the bench images without `AP_SSID`, or keep the bench short.
-7. To go back to the old setup for now: power off the bench nodes, put the old card back in the R4S.
+7. To pause and run the old setup again: power off the bench nodes and put the old card back in the R4S, **with its LAN cable back where it was**
+   (the old switch or a LAN port 17-48: switch port 1 only carries tagged traffic, which FriendlyWrt does not send). The flashed bench units stay off.
 
 Do not put bench nodes on the production switch until the old mesh is retired: a node on the same wire as old nodes
 joins the old batman mesh and can take a DHCP lease from the old hub **[unverified; expected from how batman-adv works]**.
@@ -156,6 +221,8 @@ sudo apt install openssh-client network-manager
   nmcli connection add type wifi ifname wlp2s0 con-name haaswifi ssid HaasMeshNewNode wifi-sec.key-mgmt wpa-psk wifi-sec.psk '<your AP_KEY>' ipv4.method manual ipv4.addresses 192.168.2.100/24 ipv6.method ignore
   nmcli connection up haaswifi
   ```
+- **Delete the `haasbench` profile before the isolation tests in section 4 and before normal use** (`nmcli connection delete haasbench`): with a
+  fixed address the laptop cannot show whether a port hands out DHCP addresses.
 - **Every freshly flashed node is `192.168.2.19` with a new SSH host key.** The second time you connect, `ssh` refuses with "REMOTE HOST IDENTIFICATION HAS CHANGED".
   After each flash run `ssh-keygen -R 192.168.2.19`, then connect again. (Tested: this removes the stale entry.)
 - **Use `scp -O`.** Ubuntu 24.04 ships OpenSSH 9.6, whose `scp` speaks SFTP by default, and OpenWrt has no SFTP server. `-O` selects the old protocol (tested: accepted by 9.6).
@@ -165,7 +232,9 @@ sudo apt install openssh-client network-manager
 
 ## 3. Flashing each device
 Reach a node by laptop: plug into a **client** port with a static address like `192.168.2.100/24` (setup in section 2b), then `ssh root@<ip>`.
-After every flash of a node at `192.168.2.19`, run `ssh-keygen -R 192.168.2.19` first, or ssh refuses (new host key).
+A unit still on the **old** firmware needs the `$OLD` options from section 1a on both `ssh` and `scp`.
+After every flash of a node at `192.168.2.19`, run `ssh-keygen -R 192.168.2.19` first, or ssh refuses (new host key). The same goes for
+`192.168.2.1` the first time you meet the R4S on its new card: `ssh-keygen -R 192.168.2.1`.
 Copy the image with **`scp -O`** (OpenWrt has no sftp server, and modern `scp` needs `-O`):
 
 ```bash
@@ -176,6 +245,9 @@ sysupgrade -T -n /tmp/<image>        # dry run with the flash options: silence =
 sysupgrade -n -v /tmp/<image>        # flashes and reboots; the ssh session will drop
 ```
 
+**Which image is on this unit?** `uci -q get wireless.mesh0.mode` prints `mesh` on a mesh image (`rt3200mesh`, `lumamesh`, `ew72`, `ea8300`) and
+nothing on a plain `rt3200` or `luma`. Flashed the wrong one? Flash the right local image over it with `sysupgrade -n`, then `removenode.sh` (rule 15).
+
 ### 3a. Belkin RT3200 (`linksys,e8450-ubi`)
 - Client ports: `lan1`, `lan2`. Backhaul: `lan3`, `lan4`. WAN: `wan`.
 - `sysupgrade` refuses a **major** layout mismatch even with `-n`, and the real fix is the bootloader, so `-F` would make it worse. Never force it here.
@@ -183,11 +255,16 @@ sysupgrade -n -v /tmp/<image>        # flashes and reboots; the ssh session will
   "SPI-NAND flash layout changes require bootloader update. Please run the UBI installer version 1.1.0+". That check exists in the
   OpenWrt source (`lib/upgrade/fwtool.sh`) but I have not seen it fire on a real unit. If it fires: stop, do not use `-F`, and run the OpenWrt
   UBI installer for the E8450 first **[unverified; follow the OpenWrt E8450 page, I have not tested that procedure]**.
+  **Expect this on any RT3200 that was installed before OpenWrt 24.10**, which is probably all three. What the OpenWrt page describes, as far as I
+  know it: download the current "UBI installer" release (`...-initramfs-recovery-installer.itb`, version 1.1.0 or later) from the project the
+  page links to, flash that file with `sysupgrade` from the running system, let the unit reboot into the installer, which rewrites the bootloader
+  and layout by itself, then flash the haasmesh image from there. It rewrites the bootloader, so: on the bench, one unit first, power from a
+  socket nobody will bump, and read the page's own warnings before starting. Tell me what the dry run printed before you do it.
 - A unit whose board name is `linksys,e8450` (no `-ubi`) is on the old layout and cannot take this image at all. Stop.
-- Leave `wan` empty. The R4S is the hub; an RT3200 with an address on `wan` and no hub in reach would make itself a second hub (`192.168.2.1`).
+- Leave `wan` empty. The R4S is the hub.
 - Into the rack switch: one cable, from `lan3` or `lan4`, to a backhaul port.
-- **Which image:** `rt3200mesh` on the unit in the server/mud room (it keeps the Wi-Fi mesh as a second landing point for the outbuildings),
-  `rt3200` on the other two (clients on both radios, no Wi-Fi mesh).
+- **Which image:** `rt3200mesh` on the unit in the server/mud room (it keeps the Wi-Fi mesh as a second landing point for the outbuildings)
+  and on the washroom unit if that is an RT3200; `rt3200` on the rest (clients on both radios, no Wi-Fi mesh).
 
 ### 3b. Linksys EA8300 (`linksys,ea8300`): two flashes from 19.07, and a bootloader setting
 The 25.12 kernel no longer fits the old 3 MB kernel partition. The image declares `compat_version 2.0` and carries this instruction itself:
@@ -220,8 +297,12 @@ Do this on ONE unit first **[the whole of 3b is unverified on a real unit; it fo
 3. `fw_setenv kernsize 500000`, then confirm `fw_printenv kernsize` prints `kernsize=500000`. If either step fails, STOP and do not flash.
 4. Copy the **factory** image `openwrt-*-linksys_ea8300-squashfs-factory.bin` (about 16 MB) to `/tmp` with `scp -O`. Do **not** use the `...-sysupgrade.bin` file here.
 5. `sysupgrade -n -F -v /tmp/<the factory image>`. The force flag is what the image's own message requires.
-   The log must contain `writing "..." factory image to "kernel"` (or `"alt_kernel"`). If that line is missing, nothing was written: stop and tell me.
+   On a serial console the log contains `writing "..." factory image to "kernel"` (or `"alt_kernel"`). Over ssh the session usually drops before
+   that line appears, so the proof is step 6: what the unit is when it comes back.
 6. Wait several minutes. It comes back as a fresh haasmesh node at `192.168.2.19` (switch the laptop back: `nmcli connection up haasbench`).
+   **No answer does not mean it is dead:** which sockets are client ports is unverified (below), so try each of the four LAN sockets in turn, and
+   look for the Wi-Fi name `HaasMeshNewNode` (password = your `AP_KEY`; section 2b). Then `grep DISTRIB_RELEASE /etc/openwrt_release` must print 25.12.7.
+   If it answers at `192.168.1.1` as 22.03.7 instead, nothing was written: repeat step B from its step 2 and tell me.
    If it does not come back, do not keep power-cycling blindly: tell me what the LEDs do. Linksys units normally fall back to the other firmware slot after three failed boots, but I have not verified that for this model.
 
 After this the unit is on layout 2.0, and later 25.12 updates use the normal sysupgrade image (`script/updatefirmware.sh`) with no force.
@@ -236,23 +317,27 @@ After this the unit is on layout 2.0, and later 25.12 updates use the normal sys
   says the device is "not supported by this image" with "Image version mismatch ... force required" (swconfig to DSA), and these three checks apply before `-F -n`
   (board name exactly `luma,wrtq-329acn`, the `luma_wrtq-329acn` image, nothing else in the message) **[unverified on a real unit]**.
 - The unit that rejected its password needs a 5+ second reset first.
-- **Which image:** `luma` on a Luma that has a backhaul cable to the switch; `lumamesh` on the master-bedroom Luma, which has none.
+- **Which image:** `luma` on a Luma that has a backhaul cable to the switch; `lumamesh` on the master-bedroom Luma, which has none, and on the
+  washroom unit if that is a Luma (it keeps its cable too).
 - With `luma`, its Wi-Fi is for clients only. It joins the hub through a backhaul cable, so cable it to a backhaul port of the switch before expecting an address other than `.19`.
 - With `lumamesh`, its 5 GHz radio carries the mesh and clients together on channel 149, and the mesh is its only way to the hub. Before relying on it,
   check in place: `iw dev mesh0 station dump | grep -E "Station|signal avg|mesh plink"` must show at least one peer in `ESTAB` with a signal better
-  than about -70 dBm (peers weaker than -75 dBm are refused). If it shows none, the room is out of range of the house CF-EW72 and the
-  server/mud-room RT3200: tell me, and the nearest cabled node can be given the mesh role instead of a clean channel.
+  than about -70 dBm (peers weaker than -75 dBm are refused). Its expected peers: the washroom unit (closest indoors), the barn CF-EW72 through
+  the window, and perhaps the garage/shed CF-EW72 and the house CF-EW72. If it shows none, tell me which units are near it.
 - The LED ring is controlled by `i2cset`; if it stays dark after boot, check `i2cdetect -y 2` **[unverified]**.
 
 ### 3d. COMFAST CF-EW72 (`comfast,cf-ew72`)
 - `eth0` = PoE/uplink = **backhaul**. `eth1` = client port. Both are 10/100 ports.
+- Which physical jack is `eth0` is **[unverified]**. On the first flashed unit, with only the PoE cable plugged in, run over Wi-Fi or `eth1`:
+  `cat /sys/class/net/eth0/carrier` must print `1`. If it prints `0` the names are swapped: tell me before going on.
 - Its 5 GHz radio carries the mesh link only (channel 149). Wi-Fi clients near it connect on 2.4 GHz.
 - House unit: `eth0` to EdgeSwitch port 13 (PoE from the switch). Barn and garage/shed units: `eth0` through their own PoE supply to a backhaul port
   (`lan1` or `lan2`) of the EA8300 there. **Flash the CF-EW72 before that cable goes in** (rule 8).
 - **Flash the other two indoors before mounting.** Power through the PoE injector into `eth0`; connect the laptop to `eth1`
   (the client port), because `eth0` is a batman port, not a bridge port.
-- The one already on a roof: you can flash it remotely over the old mesh with the same commands, but it will leave the old mesh
-  on the new key and stay unreachable until the new network is up around it. Do this last.
+- The one already on a roof: flash it remotely over the old mesh with the same commands (plus the `$OLD` options of section 1a). It then leaves
+  the old mesh for good and is unreachable until its cable is in switch port 13 and the R4S is up, and the outbuildings lose the old mesh if it
+  was their link. So this is the **first step of cutover day** (section 5, step 1), not something to try earlier.
 
 ### 3e. NanoPi R4S, 1 GB model (`friendlyarm,nanopi-r4s`): new SD card, not sysupgrade
 The whole of 3e is **[unverified on a real unit]**: the image builds, but only your board can show that it boots.
@@ -262,7 +347,7 @@ The whole of 3e is **[unverified on a real unit]**: the image builds, but only y
 - **Use a new SD card and keep the old one untouched.** Putting the old card back is the way back to today's gateway. Any card of 1 GB or more will do.
 - **The image file and the card it is written to hold the mesh-management private key** (root on every node) and your root password hash.
   Never upload the image, and wipe or destroy the card when you retire it.
-- If your modem hands the R4S a WAN address in `192.168.3.x`, tell me first: that range is the R4S's own service address and must be changed.
+- If your modem hands the R4S a WAN address in `192.168.3.x` or `192.168.2.x`, tell me first: both ranges are used inside the mesh.
 
 1. Build the image from source (README): `bin/targets/rockchip/armv8/openwrt-*-friendlyarm_nanopi-r4s-squashfs-sysupgrade.img.gz`.
 2. Put the new card in a reader on the build machine and find its name. **Writing to the wrong device erases that disk.**
@@ -352,26 +437,31 @@ Isolation, once, with a laptop (replace `enp3s0`):
 - From outside (a phone on mobile data, or a port scan of your public address), the R4S answers ping and nothing else: no web page, no ssh.
 
 ## 5. Cut over the live mesh
-Internet is down from step 1 until the first reflashed node is back, and each outbuilding is offline until its own pair is done.
-1. **Rack.** Unplug the WAN cable of the old hub (if a router other than the R4S holds `192.168.2.1` today) and leave it out for good.
-   Install the configured EdgeSwitch. Move the R4S to the new card (3e): WAN to the modem, LAN to port 1. Check it is up at `192.168.2.1`.
-2. **House nodes, one at a time** (rule 1): flash it (3a or 3c), then cable its backhaul port to a backhaul port of the switch, then run section 4
-   (its checks need the cable).
-   Never cable a node that is still on old firmware to the switch (rule 8). The RT3200 that used to be the hub is flashed like the others.
-3. **House CF-EW72** (3d): flash it, then cable `eth0` to switch port 13 and remove its injector. Confirm it is powered and in `batctl o` on the R4S.
-4. **Barn.** Bring the EA8300 to the bench: it needs the two-stage migration (3b) and its socket mapping confirmed, which should not be done for
+Internet is down from step 2 until step 3 is done, and each place is without Wi-Fi from the moment its unit is flashed until it has joined.
+The order matters: the two units that tie the Wi-Fi mesh to the wired side come first, the units that depend on the mesh come last.
+Have ready: all images, every unit labelled with its image (section 1a), the bench passed (section 2).
+
+1. **House CF-EW72 on the roof:** flash it over the old mesh (3d). From here on the old mesh is being taken apart.
+2. **Rack.** If a router other than the R4S holds `192.168.2.1` today, power it off and unplug all its cables; it is flashed later like any other
+   node. Unplug every cable of units that are still on old firmware from the switch area (rule 8). Install the configured EdgeSwitch.
+   Move the R4S to the new card (3e): WAN to the modem, LAN to port 1. Check it is up at `192.168.2.1`.
+3. **Server/mud-room RT3200** (`rt3200mesh`, 3a): flash, then cable `lan3` to a backhaul port, then section 4. Internet is back for wired clients
+   and for Wi-Fi near this unit.
+4. **House CF-EW72:** cable its `eth0` to switch port 13 and remove its injector. Confirm it is powered and listed in `batctl o` on the R4S.
+5. **Washroom unit** (mesh variant for its model), then the **other cabled house units**, one at a time (rule 1): flash, cable its backhaul port to
+   a backhaul port of the switch, run section 4 (its checks need the cable). The RT3200 that used to be the hub is flashed like the others.
+6. **Master-bedroom Luma** (`lumamesh`, 3c), last in the house: it needs the mesh units of steps 3 to 5 running to join at all. Check its peers as 3c says.
+7. **Barn.** Bring the EA8300 to the bench: it needs the two-stage migration (3b) and its socket mapping confirmed, which should not be done for
    the first time in a barn. Label its backhaul sockets. Back at the barn, flash the CF-EW72 (3d) **before** cabling it to the EA8300, then connect
    CF-EW72 `eth0` to the EA8300's backhaul socket. Check on the EA8300: `batctl o` lists the R4S, and a wired client reaches the internet.
-5. **Garage/shed.** The same, with the second EA8300, only after the first one is working.
-6. Built with the presets (section 1)? Then passwords, SSH keys and the Wi-Fi name are already in place: check with
-   `script/foreachnode.sh 'cat /proc/sys/kernel/hostname'` on the R4S, which must print `MaxwellMesh_N` for every node without asking for a password.
-   Without presets: `script/setpasswds.sh '<password>'` on the R4S after each unit appears in `script/nodes.sh`.
-7. Without the `AP_SSID` preset, or to change the Wi-Fi name or password later: `script/setapssidpw.sh '<ssid>' '<password>'` on the R4S.
-   A node that has not joined yet shows the temporary name `HaasMeshNewNode` either way.
-8. Move wired clients to the switch's LAN ports. Print the port map and keep it at the rack.
+8. **Garage/shed.** The same, with the second EA8300, only after the first one is working.
+9. Check on the R4S: `script/foreachnode.sh 'cat /proc/sys/kernel/hostname'` must print `MaxwellMesh_N` for every node without asking for a password.
+10. To change the Wi-Fi name or password later: `script/setapssidpw.sh '<ssid>' '<password>'` on the R4S, or the monitor tab (rule 16).
+    Wi-Fi drops everywhere for a moment about a minute after the command. A node that has not joined yet shows the temporary name `HaasMeshNewNode`.
+11. Move wired clients to the switch's LAN ports. Delete the laptop's `haasbench` profile. Print the port map and keep it at the rack.
 
-Going back: the old SD card restores the R4S as it was, and the switch can be bypassed. Nodes that were already reflashed cannot rejoin the old
-mesh (new keys, new firmware), which is why the bench island comes first.
+Going back: the old SD card restores the R4S as it was, **with its LAN cable moved from switch port 1 to the old switch or a LAN port (17-48)**.
+Nodes that were already reflashed cannot rejoin the old mesh (new keys, new firmware), which is why the bench island comes first.
 
 ## 6. If something goes wrong
 - **Does not boot:** hold reset 5+ seconds. If still dead, use the device's recovery method (U-Boot/TFTP or serial) **[unverified per device]**.
@@ -379,6 +469,12 @@ mesh (new keys, new firmware), which is why the bench island comes first.
 - **A house node went offline:** its backhaul cable or switch port. Only the server/mud-room RT3200 falls back to the Wi-Fi mesh.
 - **The master-bedroom Luma went offline:** it lost its mesh peers. Check the house CF-EW72 and the server/mud-room RT3200 first.
 - **Dry-run complains:** stop. Do not force.
+- **A fresh node stays at `192.168.2.19` although the hub is reachable:** all 16 node numbers may be taken by units that were re-flashed or
+  removed. On the R4S: `cat /www/allnodes.txt`, then `script/removenode.sh <N>` for each number no unit uses any more (rule 15).
+- **The hub says "Host key verification failed" for a node, or a monitor-tab action skips it:** that unit was re-flashed or replaced.
+  `script/removenode.sh <N>` on the R4S; the unit re-registers within a minute if it is still running.
+- **"NOT CHANGED" when changing the Wi-Fi or mesh settings:** a node is off or unreachable; the message names it (rule 16).
+- **Unit flashed with the wrong image:** see "Which image is on this unit?" in section 3.
 - **Whole mesh down:** check the R4S first (3e, step 6). It works standalone: a laptop on a LAN port of the switch, or cabled straight to its LAN socket (`192.168.3.1`), must reach it.
 - **R4S dead:** put the old SD card back. The nodes keep their Wi-Fi up but have no gateway until an R4S with the new card is back.
 - **Small pings work, pages hang:** the switch is dropping large frames; see the large-packet check in section 4.
@@ -388,4 +484,7 @@ Publish signed firmware (README, "Signing firmware" and "Publishing a firmware r
 Release images come from `setupnodebuild.sh --publish` builds made with `make EXTRA_IMAGE_NAME=release` (placeholders kept, radios off by default), never from the local images you flashed by hand.
 Updates keep each node's own config; a node that is on a build older than the versioned releases is treated as version 0 and upgrades once.
 Test the first release on ONE non-hub node (`script/updatefirmware.sh` on that node) before using the monitor-tab button, which updates every node at once.
+Safer than the button, because a node that reboots cuts off the ones behind it mid-download: update from the far end inwards, running
+`script/updatefirmware.sh` on each node in this order: barn and garage/shed units, master-bedroom Luma, the other house units, the house CF-EW72
+and the server/mud-room RT3200, and the R4S last. An interrupted download is harmless (nothing is flashed without a full, verified image); the node just stays on the old version.
 After it reboots, `cat /etc/haasmesh/version` must print the new release version; running the updater again must answer "No new firmware".

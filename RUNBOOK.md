@@ -10,11 +10,12 @@ The barn and the garage/shed reach the house over the Wi-Fi mesh only.
 | Unit | Image | Why |
 |---|---|---|
 | House CF-EW72 (outdoor) | `ew72` | sees the barn and garage/shed CF-EW72s; all outdoor units see each other |
-| Server/mud-room RT3200 | `rt3200mesh` | second landing point for the outbuildings |
-| Washroom RT3200 (core of the house) | `rt3200mesh` | the indoor mesh radio closest to the master bedroom |
+| Server/mud-room RT3200 (old `.1`, the old hub) | `rt3200mesh` | second landing point for the outbuildings |
+| Washroom RT3200 (core of the house, old `.3`) | `rt3200mesh` | the indoor mesh radio closest to the master bedroom |
 | Master-bedroom Luma (no cable, by the window) | `lumamesh` | its only link; it also sees the barn CF-EW72 and mostly the garage/shed one through the glass |
 
-Every other house unit gets the plain `rt3200` or `luma` image: cable only, both radios for clients.
+Every other house unit gets the plain `rt3200` or `luma` image: cable only, both radios for clients. Those are the living-room RT3200 (old `.2`)
+and the three cabled Lumas (old `.14`, `.15`, and #11 for the centre of the house).
 A mesh variant can be flashed on as many units as you like; the cost is that its 5 GHz radio shares channel 149 with the mesh.
 
 After the migration the R4S is the only hub (`192.168.2.1`). Any RT3200 that was the hub before becomes an ordinary node.
@@ -73,6 +74,9 @@ the images to each unit. They can be the same Linux laptop. Copy the finished im
 drive or chat, because they contain your keys.
 
 1. Secrets file (outside the repo): see README, "Building images". **Pick new keys.** The old ones are in git history.
+   `docs/handoff/BUILD-FLASH-laptop.md` has a snippet that asks for the values without showing them and makes the mesh key at random.
+   Use a new Wi-Fi name for the cutover, not the old mesh's: both run side by side for a while, and one name with two passwords makes every
+   phone fail against whichever it hears. Leave the mesh name `HaasMesh` as built.
    `ROOT_PW` is required: a node without a root password lets any device on your network in as root, so the build stops without it.
    Add the other presets there too (`SSH_PUBKEY`, `AP_SSID`, `TIMEZONE`): then every node comes up with its root password,
    your SSH key, the real Wi-Fi name and the time zone already set, and the hub can command the nodes from the first boot.
@@ -115,9 +119,20 @@ Do this before anything is flashed. It tells you what each unit runs and proves 
    password. Identify it another way: `ping -c1 192.168.2.N; grep "192.168.2.N " /proc/net/arp` on the hub prints its MAC address, which is also on
    the unit's label. To flash it you need its own root password, or a 5+ second reset next to it (step 1).
    Write on each unit: its room, its model, its old address, and the image it will get (`rt3200`, `rt3200mesh`, `luma`, `lumamesh`, `ea8300`, `ew72`).
-   **What yours showed (December 2026):** old hub = RT3200 at `.1`; RT3200s at `.2` and `.3`; EA8300 at `.5` (19.07.4); CF-EW72 at `.8`;
-   three units at `.12`, `.14`, `.15` that refuse the hub's key but accept their own root password (the one their web page takes), all with MAC addresses starting `5c:a9:33` (the Lumas, by their shared maker prefix;
-   compare with the labels). Only `.15` has working cable links; `.12` and `.14` are on radio alone. The gateway is the R4S at `192.168.2.251`.
+   **What yours showed (30 December 2026).** The full table is in `docs/handoff/README.md`. In short:
+   - RT3200s, snapshot r17341 (2021): `.1` mud/server room (the old hub), `.2` living room, `.3` washroom. All cabled.
+   - EA8300s, 19.07: `.5` and `.6`, one per outbuilding, both reaching the house by radio at 220-255 of 255. `.6` took its address late:
+     before that it showed in `batctl o` only as a bare MAC address.
+   - CF-EW72s: only `.8` is on the mesh, cabled to `.5`. **The house one and the one that belongs with `.6` are absent**, probably without power.
+   - Lumas, snapshot r14933 (2020): `.12` master bedroom (radio only), `.14` and `.15` cabled. They refuse the hub's key but accept their own
+     root password (the one their web page takes). A fourth, #11, is unpowered and goes to the centre of the house on a cable.
+   - Gateway: the R4S on FriendlyWrt at `192.168.2.251`. Its WAN port has a public address straight from the modem, so nothing clashes with
+     `192.168.2.x` or `192.168.3.x`; the R4S is the only firewall, and the new card will probably be given a different public address.
+   - **Lessons from that evening:** a unit that vanishes while cables are being moved is usually an unseated connector, at either end. A
+     switch port can show traffic while the cable carries no mesh: on the old firmware only one Luma socket is a mesh port (`eth0` on `.14`,
+     `eth1` on `.15`), and the other is a client port.
+   - **The scan** (on the old hub; `[lan4]` = by cable, `[mesh0]` = by radio, the number in brackets is quality out of 255):
+     `for n in 1 2 3 5 6 8 11 12 14 15; do ping -c1 -W1 192.168.2.$n >/dev/null && echo "$n up" || echo "$n DOWN"; done; batctl o | grep '^ \*'; batctl n`
 4. **Back up** each old node as rule 5 says, and note the modem's own address. If the modem hands out `192.168.2.x` or `192.168.3.x` addresses to the
    R4S, tell me first: both ranges are used inside the mesh.
 
@@ -191,9 +206,12 @@ no Wi-Fi until the cutover. Choose the bench units with that in mind: house unit
 CF-EW72 pair of ONE outbuilding (that building is offline until section 5 is done; the other outbuilding keeps working on the old mesh only
 as long as it can still reach an old house node). Only the R4S can go back, by putting its old card in.
 
-**Your bench units cost nothing, because they are off today:** the fourth Luma (in its box) and the EA8300 + CF-EW72 pair of the outbuilding that is
-switched off. Use the boxed Luma to learn what a Luma does after a 5+ second reset and how its flash goes, before touching the three
-that are in service and refuse the hub's login. Add one in-service RT3200 for the bootloader-installer step (3a) when you are ready to lose its room for a while.
+**Your bench units, cheapest first:**
+- **Luma #11**, which is unpowered today: it costs nothing. Use it to see the Luma dry-run answer and flash before touching the three in service.
+- **A CF-EW72 that is absent from the old mesh** (two are), once it has power again and its PoE label is read. It carries nothing today.
+- **The living-room RT3200 (`.2`)** for the bootloader-installer step (3a): it is the only RT3200 without a mesh role.
+- **There is no spare EA8300.** Both are in service, so the two-stage migration (3b) is first done at the cutover, one outbuilding at a
+  time, with the other still running. Read 3b twice beforehand.
 1. Set up the **EdgeSwitch** (section 1b) on the bench.
 2. Boot the **R4S** from the new card (section 3e) with its WAN on the modem and its LAN on switch port 1. It is the hub (`192.168.2.1`) at once.
    If it does not boot, put the old card back and stop: everything below needs a working hub.
@@ -348,6 +366,10 @@ After this the unit is on layout 2.0, and later 25.12 updates use the normal sys
   (`lan1` or `lan2`) of the EA8300 there. **Flash the CF-EW72 before that cable goes in** (rule 8).
 - **Flash the other two indoors before mounting.** Power through the PoE injector into `eth0`; connect the laptop to `eth1`
   (the client port), because `eth0` is a batman port, not a bridge port.
+- **Two of the three were absent from the old mesh in December 2026** (the house one, and the one that belongs with the EA8300 at `.6`),
+  probably unpowered. Check the bottom end of each cable: injector plugged in and lit. Read the injector's label there: `48V` or `802.3af/at`
+  means the EdgeSwitch can power the unit later; `24V` or `passive` means it keeps its own injector and must never go into a PoE switch port.
+  A unit that powers up but does not join the old mesh within a few minutes has to come down and be flashed by cable.
 - The one already on a roof: flash it remotely over the old mesh with the same commands (plus the `$OLD` options of section 1a). It then leaves
   the old mesh for good and is unreachable until its cable is in switch port 13 and the R4S is up, and the outbuildings lose the old mesh if it
   was their link. So this is the **first step of cutover day** (section 5, step 1), not something to try earlier.
@@ -455,6 +477,8 @@ The order matters: the two units that tie the Wi-Fi mesh to the wired side come 
 Have ready: all images, every unit labelled with its image (section 1a), the bench passed (section 2).
 
 1. **House CF-EW72 on the roof:** flash it over the old mesh (3d). From here on the old mesh is being taken apart.
+   This needs the unit powered and listed on the old mesh; in December 2026 it was not (3d). If it cannot be brought back, skip this step and
+   step 4: the outbuildings already reach the house through the RT3200s' own radios, and the roof unit is added later, flashed by cable.
 2. **Rack.** If a router other than the R4S holds `192.168.2.1` today, power it off and unplug all its cables; it is flashed later like any other
    node. Unplug every cable of units that are still on old firmware from the switch area (rule 8). Install the configured EdgeSwitch.
    Move the R4S to the new card (3e): WAN to the modem, LAN to port 1. Check it is up at `192.168.2.1`.
@@ -469,6 +493,8 @@ Have ready: all images, every unit labelled with its image (section 1a), the ben
    Then unplug the cable between the two (rule 8) and bring the EA8300 to the bench: it needs the two-stage migration (3b) and its socket mapping
    confirmed, which should not be done for the first time in a barn. Label its backhaul sockets. Back at the barn, connect CF-EW72 `eth0` to the
    EA8300's backhaul socket. Check on the EA8300: `batctl o` lists the R4S, and a wired client reaches the internet.
+   If this building's CF-EW72 is not on the old mesh (the one belonging with `.6` was not), it cannot be flashed through the EA8300: power it
+   first (3d), or migrate the EA8300 alone and add the CF-EW72 later.
 8. **Garage/shed.** The same, only after the barn works. Its CF-EW72 is on the roof, so flashing it through the old EA8300 first matters most here:
    if that flash is skipped, someone has to go up to it.
 9. Check on the R4S: `script/foreachnode.sh 'cat /proc/sys/kernel/hostname'` must print `MaxwellMesh_N` for every node without asking for a password.

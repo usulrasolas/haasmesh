@@ -89,4 +89,24 @@ cgi 192.168.2.5; check "registering twice adds one line" test "$(grep -c . "$W2/
 for bad in 192.168.2.1 192.168.2.19 192.168.2.18 192.168.2.200 192.168.2.999 '192.168.2.5;id' '192.168.2.<b>' 10.0.0.5 ''; do
   cgi "$bad"; check "the join page refuses '$bad'" test "$(grep -c . "$W2/allnodes.txt")" = 1
 done
+
+# ---- two-step update: stage (download, verify, dry run), then flash what was staged
+stage() { n=$((${n:-0}+1)); : > "$SU"; rmdir "$TMP/lockstage" 2>/dev/null;   # on a node the lock ends with the reboot
+  echo friendlyarm,nanopi-r4s > "$TMP/board"; echo "$1" > "$TMP/ver"
+  HAASMESH_FW_MODE=$2 HAASMESH_FW_BASE=http://127.0.0.1:$PORT HAASMESH_FW_PUBKEY="$TMP/key/pub" HAASMESH_FW_VERFILE="$TMP/ver" HAASMESH_FW_BOARDFILE="$TMP/board" \
+  HAASMESH_FW_WORKDIR="$TMP/fwstage" HAASMESH_FW_LOCK="$TMP/lockstage" HAASMESH_FW_MINFREE_KB=0 sh "$REPO/script/updatefirmware.sh" > "$TMP/out" 2> "$TMP/err"; }
+check  "stage mode downloads and verifies" stage 202601010000 stage
+check  "it reports STAGED with the version" grep -qx "STAGED 202612300600" "$TMP/out"
+check  "stage mode only dry-runs" sh -c "grep -q 'sysupgrade -T' '$SU' && ! grep -q 'sysupgrade -v' '$SU'"
+refute "stage mode schedules no flash" grep -q "Upgrading" "$TMP/out"
+echo tampered >> "$TMP/fwstage/$R4S"
+refute "flash mode refuses a staged image that changed" stage 202601010000 flash
+check  "a fresh stage after that works" stage 202601010000 stage
+check  "flash mode flashes what was staged" stage 202601010000 flash
+check  "and announces it" grep -q "Upgrading to 202612300600" "$TMP/out"
+rm -rf "$TMP/fwstage"
+check  "flash mode with nothing staged does nothing" stage 202601010000 flash
+check  "and says so" grep -q "nothing staged" "$TMP/out"
+stage 202612300600 stage
+check  "stage mode on an up-to-date node says so and stages nothing" sh -c "grep -q 'No new firmware' '$TMP/out' && ! test -e '$TMP/fwstage/.staged'"
 finish

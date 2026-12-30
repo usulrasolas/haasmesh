@@ -11,6 +11,10 @@
 # Release versions are 12-digit timestamps (YYYYMMDDHHMM). A release that is not newer than
 # the installed one is refused, so an old signed release cannot be replayed as a downgrade.
 #
+# HAASMESH_FW_MODE=stage: download, verify and dry-run only, then print "STAGED <version>".
+# HAASMESH_FW_MODE=flash: flash what an earlier stage run left (after checking it again). updateall.sh on the
+# hub uses the two steps so that no node reboots while another is still downloading through it.
+#
 # Override for testing / another fork:
 #   HAASMESH_FW_REPO=owner/repo  HAASMESH_FW_TAG=firmware  HAASMESH_FW_BASE=<url>
 REPO=${HAASMESH_FW_REPO:-usulrasolas/haasmesh}
@@ -40,6 +44,25 @@ command -v usign >/dev/null 2>&1 || die "usign is not installed"
 board=$(cat "$BOARDFILE")            # e.g. luma,wrtq-329acn
 tag=$(echo "$board" | tr ',' '_')    # e.g. luma_wrtq-329acn
 echo "Board: $board"
+
+MODE=${HAASMESH_FW_MODE:-all}
+flash() { # flash <version> <image>
+  echo "Upgrading to $1 with sysupgrade -v $2 in 30 seconds (config kept)"
+  sync
+  SCHEDULED=1
+  ( sleep 30 && sysupgrade -v "$W/$2" > /tmp/updatefirmware.txt 2>&1 ) &
+}
+if [ "$MODE" = flash ]; then
+  [ -s "$W/.staged" ] || { echo "nothing staged on this node"; exit 0; }
+  read -r new img < "$W/.staged"
+  cd "$W" || die "cannot enter $W"
+  # the list was signature-checked when it was staged; make sure the image is still the one it names
+  want=$(awk -v f="$img" '{n=$2; sub(/^\*/,"",n)} n==f {print $1}' sha256sums 2>/dev/null)
+  [ -n "$want" ] && [ "$want" = "$(sha256sum "$img" 2>/dev/null | cut -d' ' -f1)" ] || { rm -f .staged; die "the staged image changed, not flashing"; }
+  rm -f .staged
+  flash "$new" "$img"
+  exit 0
+fi
 
 rm -rf "$W"; mkdir -p "$W"; cd "$W" || die "cannot enter $W"
 avail=$(df -k "$W" | awk 'NR==2 {print $4}')
@@ -79,7 +102,5 @@ get "$img"; verify "$img"
 
 sysupgrade -T "$img" || die "sysupgrade rejected $img (dry run), not flashing"
 
-echo "Upgrading to $new with sysupgrade -v $img in 30 seconds (config kept)"
-sync
-SCHEDULED=1
-( sleep 30 && sysupgrade -v "$W/$img" > /tmp/updatefirmware.txt 2>&1 ) &
+if [ "$MODE" = stage ]; then echo "$new $img" > .staged; echo "STAGED $new"; exit 0; fi
+flash "$new" "$img"

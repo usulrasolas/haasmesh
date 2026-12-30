@@ -1,7 +1,7 @@
 # Reflash runbook: whole mesh to OpenWrt 25.12.7
 
-Your fleet: NanoPi R4S (1 GB model; gateway, firewall and hub at the rack), 3x Belkin RT3200 (house), 3 or 4 Lumas (house: two or three cabled, one in the master bedroom with no cable), 3x CF-EW72 outdoor
-(one at the house, one each at the barn and the garage/shed), 2x Linksys EA8300 (one each at the barn and the garage/shed, cabled to the CF-EW72 there).
+Your fleet: NanoPi R4S (1 GB model; gateway, firewall and hub at the rack), 3x Belkin RT3200 (house: server/mud room, washroom, one more), 4 Lumas (house: three cabled, one in the master bedroom with no cable), 3x CF-EW72 outdoor
+(one at the house and one at the garage/shed, both on roofs; one at the barn), 2x Linksys EA8300 (one each at the barn and the garage/shed, cabled to the CF-EW72 there).
 Rack switches: Ubiquiti EdgeSwitch 48 750W (core), TP-Link TL-SG1024DE (optional expansion), TL-SG1016 (unmanaged, LAN only).
 The barn and the garage/shed reach the house over the Wi-Fi mesh only.
 
@@ -11,7 +11,7 @@ The barn and the garage/shed reach the house over the Wi-Fi mesh only.
 |---|---|---|
 | House CF-EW72 (outdoor) | `ew72` | sees the barn and garage/shed CF-EW72s; all outdoor units see each other |
 | Server/mud-room RT3200 | `rt3200mesh` | second landing point for the outbuildings |
-| Washroom unit (core of the house) | `rt3200mesh` if it is an RT3200, `lumamesh` if it is a Luma (an EA8300 always meshes with `ea8300`) | the indoor mesh radio closest to the master bedroom |
+| Washroom RT3200 (core of the house) | `rt3200mesh` | the indoor mesh radio closest to the master bedroom |
 | Master-bedroom Luma (no cable, by the window) | `lumamesh` | its only link; it also sees the barn CF-EW72 and mostly the garage/shed one through the glass |
 
 Every other house unit gets the plain `rt3200` or `luma` image: cable only, both radios for clients.
@@ -90,7 +90,7 @@ drive or chat, because they contain your keys.
    - Run `make` once per device. Re-run `setupnodebuild.sh <device>` before each build (it resets `files/` and `.config`).
    - **CF-EW72:** it has the least flash. Today's image uses about three quarters of it; if a build ever says the image is too big, tell me
      (the comment in `etc/config/diffconfig_ew72` says what has to change).
-   - The washroom unit uses the mesh variant for its model (table at the top). Label every image file and every unit with its build name.
+   - The washroom RT3200 gets `rt3200mesh`, like the server/mud-room one. Label every image file and every unit with its build name.
    - Local image files carry `local-keys-inside` in their names. The signing script refuses them, so they cannot end up in a release by mistake.
    - Images land in `bin/targets/*/*/` as `*-squashfs-sysupgrade.*`. Keep one per device type.
 
@@ -111,6 +111,9 @@ Do this before anything is flashed. It tells you what each unit runs and proves 
    ```bash
    /root/script/nodes.sh; for n in $(/root/script/nodes.sh); do echo "== $n"; ssh $n 'cat /tmp/sysinfo/board_name; grep DISTRIB_RELEASE /etc/openwrt_release; uci -q get wireless.ap_2g_1.ssid'; done
    ```
+   A node that answers `root@192.168.2.N's password:` and then "Permission denied" does not have the hub's key and has a different root
+   password. Identify it another way: `ping -c1 192.168.2.N; grep "192.168.2.N " /proc/net/arp` on the hub prints its MAC address, which is also on
+   the unit's label. To flash it you need its own root password, or a 5+ second reset next to it (step 1).
    Write on each unit: its room, its model, its old address, and the image it will get (`rt3200`, `rt3200mesh`, `luma`, `lumamesh`, `ea8300`, `ew72`).
 4. **Back up** each old node as rule 5 says, and note the modem's own address. If the modem hands out `192.168.2.x` or `192.168.3.x` addresses to the
    R4S, tell me first: both ranges are used inside the mesh.
@@ -265,7 +268,7 @@ nothing on a plain `rt3200` or `luma`. Flashed the wrong one? Flash the right lo
 - Leave `wan` empty. The R4S is the hub.
 - Into the rack switch: one cable, from `lan3` or `lan4`, to a backhaul port.
 - **Which image:** `rt3200mesh` on the unit in the server/mud room (it keeps the Wi-Fi mesh as a second landing point for the outbuildings)
-  and on the washroom unit if that is an RT3200; `rt3200` on the rest (clients on both radios, no Wi-Fi mesh).
+  and on the washroom unit; `rt3200` on the third (clients on both radios, no Wi-Fi mesh).
 
 ### 3b. Linksys EA8300 (`linksys,ea8300`): two flashes from 19.07, and a bootloader setting
 The 25.12 kernel no longer fits the old 3 MB kernel partition. The image declares `compat_version 2.0` and carries this instruction itself:
@@ -318,8 +321,7 @@ After this the unit is on layout 2.0, and later 25.12 updates use the normal sys
   says the device is "not supported by this image" with "Image version mismatch ... force required" (swconfig to DSA), and these three checks apply before `-F -n`
   (board name exactly `luma,wrtq-329acn`, the `luma_wrtq-329acn` image, nothing else in the message) **[unverified on a real unit]**.
 - The unit that rejected its password needs a 5+ second reset first.
-- **Which image:** `luma` on a Luma that has a backhaul cable to the switch; `lumamesh` on the master-bedroom Luma, which has none, and on the
-  washroom unit if that is a Luma (it keeps its cable too).
+- **Which image:** `luma` on a Luma that has a backhaul cable to the switch; `lumamesh` on the master-bedroom Luma, which has none.
 - With `luma`, its Wi-Fi is for clients only. It joins the hub through a backhaul cable, so cable it to a backhaul port of the switch before expecting an address other than `.19`.
 - With `lumamesh`, its 5 GHz radio carries the mesh and clients together on channel 149, and the mesh is its only way to the hub. Before relying on it,
   check in place: `iw dev mesh0 station dump | grep -E "Station|signal avg|mesh plink"` must show at least one peer in `ESTAB` with a signal better
@@ -452,10 +454,13 @@ Have ready: all images, every unit labelled with its image (section 1a), the ben
 5. **Washroom unit** (mesh variant for its model), then the **other cabled house units**, one at a time (rule 1): flash, cable its backhaul port to
    a backhaul port of the switch, run section 4 (its checks need the cable). The RT3200 that used to be the hub is flashed like the others.
 6. **Master-bedroom Luma** (`lumamesh`, 3c), last in the house: it needs the mesh units of steps 3 to 5 running to join at all. Check its peers as 3c says.
-7. **Barn.** Bring the EA8300 to the bench: it needs the two-stage migration (3b) and its socket mapping confirmed, which should not be done for
-   the first time in a barn. Label its backhaul sockets. Back at the barn, flash the CF-EW72 (3d) **before** cabling it to the EA8300, then connect
-   CF-EW72 `eth0` to the EA8300's backhaul socket. Check on the EA8300: `batctl o` lists the R4S, and a wired client reaches the internet.
-8. **Garage/shed.** The same, with the second EA8300, only after the first one is working.
+7. **Barn.** First flash the CF-EW72 from the ground, while the old EA8300 next to it still runs: laptop on an EA8300 client socket,
+   `ssh $OLD root@<the CF-EW72's old address>` (the old pair still talk to each other by cable), copy the `ew72` image, flash (3d). No ladder needed.
+   Then unplug the cable between the two (rule 8) and bring the EA8300 to the bench: it needs the two-stage migration (3b) and its socket mapping
+   confirmed, which should not be done for the first time in a barn. Label its backhaul sockets. Back at the barn, connect CF-EW72 `eth0` to the
+   EA8300's backhaul socket. Check on the EA8300: `batctl o` lists the R4S, and a wired client reaches the internet.
+8. **Garage/shed.** The same, only after the barn works. Its CF-EW72 is on the roof, so flashing it through the old EA8300 first matters most here:
+   if that flash is skipped, someone has to go up to it.
 9. Check on the R4S: `script/foreachnode.sh 'cat /proc/sys/kernel/hostname'` must print `MaxwellMesh_N` for every node without asking for a password.
 10. To change the Wi-Fi name or password later: `script/setapssidpw.sh '<ssid>' '<password>'` on the R4S, or the monitor tab (rule 16).
     Wi-Fi drops everywhere for a moment about a minute after the command. A node that has not joined yet shows the temporary name `HaasMeshNewNode`.
@@ -484,8 +489,12 @@ Nodes that were already reflashed cannot rejoin the old mesh (new keys, new firm
 Publish signed firmware (README, "Signing firmware" and "Publishing a firmware release") so later updates run from the monitor tab.
 Release images come from `setupnodebuild.sh --publish` builds made with `make EXTRA_IMAGE_NAME=release` (placeholders kept, radios off by default), never from the local images you flashed by hand.
 Updates keep each node's own config; a node that is on a build older than the versioned releases is treated as version 0 and upgrades once.
-Test the first release on ONE non-hub node (`script/updatefirmware.sh` on that node) before using the monitor-tab button, which updates every node at once.
-Safer than the button, because a node that reboots cuts off the ones behind it mid-download: update from the far end inwards, running
-`script/updatefirmware.sh` on each node in this order: barn and garage/shed units, master-bedroom Luma, the other house units, the house CF-EW72
-and the server/mud-room RT3200, and the R4S last. An interrupted download is harmless (nothing is flashed without a full, verified image); the node just stays on the old version.
+Test the first release on ONE non-hub node (`script/updatefirmware.sh` on that node) before using the monitor-tab button.
+The button (`script/updateall.sh` on the R4S) works in two steps: every node first downloads and checks its image, and only if all succeed do they
+flash, the R4S last. So no node reboots while another is still downloading through it, and a failed download anywhere means nothing is flashed.
+It runs in the background; "Show progress" prints where it is.
+
+**Script updates are signed too.** After changing scripts in the repository: commit, then on the build machine
+`script/signscripts.sh firmware.sec` and upload `scripts-release/*` as it tells you. "Update these scripts" on the monitor tab then installs that
+release on every node. A push to GitHub alone changes nothing on the nodes.
 After it reboots, `cat /etc/haasmesh/version` must print the new release version; running the updater again must answer "No new firmware".

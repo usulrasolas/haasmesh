@@ -120,7 +120,9 @@ A freshly flashed node (other than the R4S, which is the hub from its first boot
 Updating nodes (firmware and scripts)
 <pre>
 # Packages: scripts use script/pkg.sh, which picks apk (OpenWrt 25.12+) or opkg (older).
-# Scripts: "Update these scripts from github" pulls HAASMESH_REPO (default usulrasolas/haasmesh).
+# Scripts: "Update these scripts" installs the SIGNED scripts release of HAASMESH_REPO (default usulrasolas/haasmesh, release tag "scripts").
+#           Make one with script/signscripts.sh <firmware.sec> in a clean checkout, then upload scripts-release/* (the script prints the commands).
+#           Nodes check the signature and checksums and refuse a release that is not newer than what they run.
 # Firmware: nodes download a signed release from GitHub, verify it, dry-run sysupgrade -T, then flash with their config kept.
 #           Release versions are 12-digit timestamps; an equal or older release is ignored (FORCE=1 overrides).
 #           The installed version is /etc/haasmesh/version (outside /etc/config on purpose, so each update replaces it).
@@ -153,5 +155,5 @@ sh tests/run.sh
 
 Security model (what the signature does and does not protect)
 - Protects: firmware images. Nodes install only images whose checksum list is signed by your offline key, never an older release, and only for their own board.
-- Does not protect: the script updater. "Update these scripts from github" runs the repository's `master` as root on every node, unsigned. Whoever controls the GitHub account controls the nodes. Turn on 2FA and keep `firmware.sec` off GitHub and off the build server.
+- Script updates are signed with the same key: a node installs only a scripts release made with `script/signscripts.sh`, so pushing to the repository is not enough to change what the nodes run. Still turn on 2FA, and keep `firmware.sec` off GitHub and off the build server: whoever holds it controls the nodes.
 - The Wi-Fi keys that were committed before this change are still in git history: treat them as public and use new ones.

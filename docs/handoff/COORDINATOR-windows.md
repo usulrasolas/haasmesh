@@ -18,11 +18,11 @@ and whether it is safe to take the next step. You change nothing on any node, sw
 
 ## The scan (old mesh, on the old hub `192.168.2.1`)
 ```
-for n in 1 2 3 5 8 11 12 14 15; do ping -c1 -W1 192.168.2.$n >/dev/null && echo "$n up" || echo "$n DOWN"; done; batctl o | grep '^ \*'; batctl n
+for n in 1 2 3 5 6 8 11 12 14 15; do ping -c1 -W1 192.168.2.$n >/dev/null && echo "$n up" || echo "$n DOWN"; done; batctl o | grep '^ \*'; batctl n
 ```
 Reading it: a `*` line is the hub's best route to a unit; `[lan4]` = by cable, `[mesh0]` = by radio; the number in brackets is link quality
 out of 255. A neighbour's `last-seen` above a few seconds means that link is gone. Baseline at hand-over: `.2`, `.3`, `.14`, `.15` by cable at
-255; `.5`, `.8`, `.12` and the unnamed unit by radio at 230 or better; `.11` down (not powered).
+255; `.5`, `.6`, `.8`, `.12` by radio at 230 or better; `.11` down (not powered).
 
 Lessons already paid for: a unit that vanishes during cable work is usually an unseated connector; a switch port can show traffic while the
 cable carries no mesh (wrong socket on an old Luma).
@@ -32,9 +32,9 @@ Runbook section 4 has the first-boot checks. For the whole mesh: `script/nodes.s
 After the R4S swap the two meshes exist side by side for a while: always say which hub a result came from.
 
 ## The order you hold the owner to (runbook section 5)
-0. Before the cutover: bench results exist for one Luma (#11), one RT3200 and, if possible, the powered-off EA8300 + CF-EW72 pair; every old
-   unit has a config backup; the unnamed unit is identified; the EdgeSwitch is configured and checked.
-1. House CF-EW72, flashed while the old mesh still reaches it.
+0. Before the cutover: bench results exist for one Luma (#11) and one RT3200; every old unit has a config backup; the two absent
+   CF-EW72s are found and reachable (or the owner has decided to flash them by cable on site); the EdgeSwitch is configured and checked.
+1. House CF-EW72, flashed while the old mesh still reaches it. At hand-over it is NOT on the old mesh: this step is blocked until it is.
 2. Rack: switch in, R4S on its new SD card (old card kept as the way back).
 3. Mesh bridges: server/mud-room RT3200, washroom RT3200.
 4. The other cabled house units, one at a time: flash, cable to a backhaul port, check.

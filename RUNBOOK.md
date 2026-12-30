@@ -115,6 +115,9 @@ Do this before anything is flashed. It tells you what each unit runs and proves 
    password. Identify it another way: `ping -c1 192.168.2.N; grep "192.168.2.N " /proc/net/arp` on the hub prints its MAC address, which is also on
    the unit's label. To flash it you need its own root password, or a 5+ second reset next to it (step 1).
    Write on each unit: its room, its model, its old address, and the image it will get (`rt3200`, `rt3200mesh`, `luma`, `lumamesh`, `ea8300`, `ew72`).
+   **What yours showed (December 2026):** old hub = RT3200 at `.1`; RT3200s at `.2` and `.3`; EA8300 at `.5` (19.07.4); CF-EW72 at `.8`;
+   three units at `.12`, `.14`, `.15` that refuse the hub's key, all with MAC addresses starting `5c:a9:33` (the Lumas, by their shared maker prefix;
+   compare with the labels). Only `.15` has working cable links; `.12` and `.14` are on radio alone. The gateway is the R4S at `192.168.2.251`.
 4. **Back up** each old node as rule 5 says, and note the modem's own address. If the modem hands out `192.168.2.x` or `192.168.3.x` addresses to the
    R4S, tell me first: both ranges are used inside the mesh.
 
@@ -168,7 +171,8 @@ VLAN membership alone does not keep LAN and backhaul apart.
    Reach the switch afterwards at `192.168.2.250` from a LAN port (17-48).
 5. Ports 49-52 (SFP) stay in VLAN 1 and refuse tagged frames. Use them, with fiber, if a building is ever linked by cable (for example garage to shed through the conduit).
 
-**TL-SG1024DE (optional).** Not needed while the EdgeSwitch has free ports. If used: in its web page enable 802.1Q VLAN, port 1 tagged member of
+**TL-SG1024DE (optional).** Not needed while the EdgeSwitch has free ports. Before the cutover the R4S itself sits at `192.168.2.251` on FriendlyWrt,
+so do not give this switch that address until the R4S runs from its new card (then it is `192.168.2.1`). If used: in its web page enable 802.1Q VLAN, port 1 tagged member of
 10 and 20 (to EdgeSwitch port 2), ports 2-8 untagged members of 20 with PVID 20, ports 9-24 untagged members of 10 with PVID 10, remove every port
 from VLAN 1, give it `192.168.2.251`, set a strong password. It has no PoE. Its listed frame size (9-10 KB) is above what we need, but pass the
 large-packet test in section 4 through it before trusting it **[unverified]**.
@@ -259,7 +263,7 @@ nothing on a plain `rt3200` or `luma`. Flashed the wrong one? Flash the right lo
   "SPI-NAND flash layout changes require bootloader update. Please run the UBI installer version 1.1.0+". That check exists in the
   OpenWrt source (`lib/upgrade/fwtool.sh`) but I have not seen it fire on a real unit. If it fires: stop, do not use `-F`, and run the OpenWrt
   UBI installer for the E8450 first **[unverified; follow the OpenWrt E8450 page, I have not tested that procedure]**.
-  **Expect this on any RT3200 that was installed before OpenWrt 24.10**, which is probably all three. What the OpenWrt page describes, as far as I
+  **Expect this on all three of yours:** they run snapshot `r17341` (mid-2021), which is years older than the layout change in OpenWrt 24.10. What the OpenWrt page describes, as far as I
   know it: download the current "UBI installer" release (`...-initramfs-recovery-installer.itb`, version 1.1.0 or later) from the project the
   page links to, flash that file with `sysupgrade` from the running system, let the unit reboot into the installer, which rewrites the bootloader
   and layout by itself, then flash the haasmesh image from there. It rewrites the bootloader, so: on the bench, one unit first, power from a

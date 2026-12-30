@@ -5,7 +5,7 @@
 batctl n 2>&1 |grep Error > /dev/null
 if [ $? -eq 0 ]; then
 #not a bat node
-route|grep default|cut -d " " -f 10
+route|grep default|awk '{print $2}'| grep -xE '192\.168\.2\.([1-9]|1[0-9])'
 else
 alfred -r 64 | cut -d '"' -f 4 | cut -d \\ -f 1 | grep -xE '192\.168\.2\.([1-9]|1[0-9])' | sort -u
 fi

@@ -97,7 +97,7 @@ Two builds for the same board (`rt3200` and `rt3200mesh`, `luma` and `lumamesh`)
 If `make` reports the CF-EW72 image is too big, see the comment in `etc/config/diffconfig_ew72`.
 
 NanoPi R4S: its image is `bin/targets/rockchip/armv8/*-friendlyarm_nanopi-r4s-squashfs-sysupgrade.img.gz`, written to an SD card (RUNBOOK.md section 3e), not installed
-with `sysupgrade`. It builds without a secrets file (no radio, so no Wi-Fi keys), but a local R4S image holds the mesh-management private key described above: never upload it. OpenWrt's bootloader for this board only starts the 4 GB (LPDDR4) model, so
+with `sysupgrade`. It needs no Wi-Fi keys (no radio), only `ROOT_PW` in the secrets file. A local R4S image holds the mesh-management private key described above: never upload it. OpenWrt's bootloader for this board only starts the 4 GB (LPDDR4) model, so
 `setupnodebuild.sh r4s` copies `buildpatch/r4s/` into the tree: a bootloader patch for the 1 GB (DDR3) model. An image built that way starts **only** the 1 GB model,
 and it has to be built from source (the official ImageBuilder ships the unpatched bootloader). The patch stays in the tree afterwards; it only affects R4S images.
 
@@ -115,7 +115,7 @@ then install the **factory** image with `sysupgrade -n -F`. Do not use the sysup
 A node on 19.07 or 21.02 cannot write a factory image at all (its upgrade code predates that format and silently writes nothing), so it must be moved to stock OpenWrt 22.03.7 first.
 Full steps and stop conditions are in RUNBOOK.md section 3b. Later 25.12 to 25.12 updates need none of this.
 
-A freshly flashed node (other than the R4S, which is the hub from its first boot) serves no DHCP until `lookforparent.sh` finds out whether it is the hub (the build writes `dhcp.lan.ignore=1` into the image only; it is not in `etc/`, so script updates never touch it).
+A freshly flashed node (other than the R4S, which is the hub from its first boot) never serves DHCP: only the R4S does (the build writes `dhcp.lan.ignore=1` into the image only; it is not in `etc/`, so script updates never touch it).
 
 Updating nodes (firmware and scripts)
 <pre>

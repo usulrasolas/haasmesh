@@ -65,10 +65,10 @@ check "gobacktostatic.sh still sets the new-node address" grep -qF "uci set netw
 # hub branch: the command sent to every node (the hub itself included) starts with the guard
 export FAKE_IP=192.168.2.1
 RADIO=0; run setapssidpw.sh NewSsid password123
-check "setapssidpw.sh (hub) guards the remote command" grep -q "^ssh -o BatchMode=yes -o ConnectTimeout=8 192.168.2.2 if \[ -x /root/script/hasradio.sh \] && ! /root/script/hasradio.sh; then exit 0; fi; uci -q set wireless.ap_2g_1.ssid=" "$LOG"
+check "setapssidpw.sh (hub) guards the remote command" grep -q "^ssh -o BatchMode=yes -o ConnectTimeout=8 192.168.2.2 if \[ -x /root/script/hasradio.sh \] && ! /root/script/hasradio.sh; then exit 0; fi; for s in ap_2g_1 ap_5g_1 ap_5g_2; do uci -q get wireless" "$LOG"
 check "setapssidpw.sh (hub) reaches the hub itself too" grep -q "^ssh -o BatchMode=yes -o ConnectTimeout=8 192.168.2.1 if \[ -x /root/script/hasradio.sh \] && ! /root/script/hasradio.sh; then exit 0; fi; " "$LOG"
 RADIO=0; run setmeshssidpw.sh NewMesh password123
-check "setmeshssidpw.sh (hub) skips nodes without a mesh interface" grep -q "^ssh -o BatchMode=yes -o ConnectTimeout=8 192.168.2.2 if \[ -x /root/script/hasmesh.sh \] && ! /root/script/hasmesh.sh; then exit 0; fi; uci set wireless.mesh0.mesh_id=" "$LOG"
+check "setmeshssidpw.sh (hub) skips nodes without a mesh interface" grep -q "^ssh -o BatchMode=yes -o ConnectTimeout=8 192.168.2.2 if \[ -x /root/script/hasmesh.sh \] && ! /root/script/hasmesh.sh; then exit 0; fi; uci -q get wireless.mesh0 >/dev/null || exit 0; uci set wireless.mesh0.mesh_id=" "$LOG"
 check  "hasmesh.sh says yes with a mesh interface" env MESH=1 sh "$S2/hasmesh.sh"
 refute "hasmesh.sh says no without one" env MESH=0 sh "$S2/hasmesh.sh"
 refute "AP name commands print no error for a 5 GHz AP section a device lacks" grep -q "uci set wireless.ap_5g" "$SC/setapssidpw.sh" "$SC/lookforparent.sh" "$SC/gobacktostatic.sh" "$SC/splitwifi.sh"

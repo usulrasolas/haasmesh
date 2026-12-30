@@ -13,7 +13,7 @@ S=$(shq "$1"); K=$(shq "$2")
 if [ `sh "$D/myip.sh" | cut -f 4 -d . ` -eq 1 ]; then
 echo "master hub"
 # all nodes or none: see hubpush.sh. Usage on the hub: setmeshssidpw.sh <mesh name> <password> [force]
-sh "$D/hubpush.sh" "if [ -x /root/script/hasmesh.sh ] && ! /root/script/hasmesh.sh; then exit 0; fi; uci set wireless.mesh0.mesh_id=$S; uci set wireless.mesh0.key=$K" "$3" || exit 1
+sh "$D/hubpush.sh" "if [ -x /root/script/hasmesh.sh ] && ! /root/script/hasmesh.sh; then exit 0; fi; uci -q get wireless.mesh0 >/dev/null || exit 0; uci set wireless.mesh0.mesh_id=$S && uci set wireless.mesh0.key=$K || exit 1" "$3" || exit 1
 
 else
 echo "just a node"

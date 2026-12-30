@@ -61,7 +61,8 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
     to talk to the unit at its old address, and numbers run out: there are 16 (`.2` to `.17`), and a fresh node waits at `.19` until one is free.
 16. **Change the Wi-Fi or mesh name or password only when every node is switched on and listed green.** The hub refuses the change while a node it
     knows is unreachable, prepares it on every node, and only then lets them all switch together about a minute later. A node that misses a mesh
-    change can only be fixed on site. Afterwards put the new values in your secrets file and rebuild the local images, or the next node you flash
+    change can only be fixed on site. With many nodes, run the command on the R4S itself (`script/setapssidpw.sh`, `script/setmeshssidpw.sh`) rather than
+    from the monitor tab: the web page gives up after 60 seconds, and the hub talks to the nodes one after another. Afterwards put the new values in your secrets file and rebuild the local images, or the next node you flash
     comes up with the old ones.
 17. **The web interface is at `https://192.168.2.N`.** The browser warns once per node about the certificate (each node makes its own, nobody signed it):
     accept it. The address without the `s` still answers, but then the password crosses the Wi-Fi readable by anyone who has the Wi-Fi key.
@@ -467,7 +468,7 @@ Nodes that were already reflashed cannot rejoin the old mesh (new keys, new firm
 - **Does not boot:** hold reset 5+ seconds. If still dead, use the device's recovery method (U-Boot/TFTP or serial) **[unverified per device]**.
 - **Node reachable only at `192.168.2.19`:** it never found a parent. Check backhaul cables, then `batctl o`. An `rt3200` or `luma` unit can only join by cable; a `lumamesh` unit only over the mesh.
 - **A house node went offline:** its backhaul cable or switch port. Only the server/mud-room RT3200 falls back to the Wi-Fi mesh.
-- **The master-bedroom Luma went offline:** it lost its mesh peers. Check the house CF-EW72 and the server/mud-room RT3200 first.
+- **The master-bedroom Luma went offline:** it lost its mesh peers. Check the washroom unit first, then the house CF-EW72 and the server/mud-room RT3200.
 - **Dry-run complains:** stop. Do not force.
 - **A fresh node stays at `192.168.2.19` although the hub is reachable:** all 16 node numbers may be taken by units that were re-flashed or
   removed. On the R4S: `cat /www/allnodes.txt`, then `script/removenode.sh <N>` for each number no unit uses any more (rule 15).

@@ -2,7 +2,8 @@
 # usage: hubpush.sh '<command that stages a change with uci set>' [force]      (run on the hub)
 # Sends a Wi-Fi change to every node so that either all of them take it or none does.
 #   1. Refuse if a node the hub knows is not reachable now: it would keep the old name or key,
-#      and a node whose only link is the mesh could then only be fixed on site ("force" overrides).
+#      and a node whose only link is the mesh could then only be fixed on site ("force" overrides,
+#      and also skips a listed node that does not answer).
 #   2. Stage the change on every reachable node (uci set, nothing applied). If one fails, undo all.
 #   3. Only then tell every node to commit and restart Wi-Fi after the same 60 second delay, so every
 #      node has its instruction before the first radio goes down.
@@ -25,20 +26,27 @@ if [ -n "$missing" ] && [ "$force" != force ]; then
   exit 1
 fi
 
-staged=""
+staged=""; skipped=""
 for n in $live; do
   echo "preparing node $n"
-  if $SSH "$n" "$stage"; then staged="$staged $n"
+  $SSH "$n" "$stage"; rc=$?
+  if [ $rc -eq 0 ]; then staged="$staged $n"
+  elif [ $rc -eq 255 ] && [ "$force" = force ]; then
+    # 255 = ssh itself could not connect. A listed address nobody answers at (a dead node, or a made-up
+    # entry: any LAN device can add one) must not block a forced change.
+    skipped="$skipped $n"
   else
     echo "NOT CHANGED: node $n did not accept the change. Undoing it on the nodes already prepared."
-    for m in $staged; do $SSH "$m" "uci revert wireless"; done
+    for m in $staged $n; do $SSH "$m" "uci revert wireless"; done
     exit 1
   fi
 done
+[ -n "$staged" ] || { echo "NOT CHANGED: no node could be reached."; exit 1; }
 bad=""
 for n in $staged; do
   $SSH "$n" '[ -n "$(uci changes wireless)" ] || exit 0; uci commit wireless; ( sleep 60; wifi ) >/dev/null 2>&1 &' || bad="$bad $n"
 done
+[ -z "$skipped" ] || echo "SKIPPED (not reachable, still on the OLD settings):$skipped"
 echo "Prepared on:$staged"
 [ -z "$bad" ] || echo "WARNING: these nodes did not confirm the last step, check them:$bad"
 echo "Wi-Fi restarts on every node in about a minute. Images built earlier still hold the old values: update your secrets file and rebuild before flashing another node."

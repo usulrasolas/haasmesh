@@ -12,7 +12,7 @@ S=$(shq "$1"); K=$(shq "$2")
 if [ `sh "$D/myip.sh" | cut -f 4 -d . ` -eq 1 ]; then
 echo "master hub"
 # all nodes or none: see hubpush.sh. Usage on the hub: setapssidpw.sh <ssid> <password> [force]
-sh "$D/hubpush.sh" "if [ -x /root/script/hasradio.sh ] && ! /root/script/hasradio.sh; then exit 0; fi; uci -q set wireless.ap_2g_1.ssid=$S; uci -q set wireless.ap_2g_1.key=$K; uci -q set wireless.ap_5g_1.ssid=$S; uci -q set wireless.ap_5g_1.key=$K; uci -q set wireless.ap_5g_2.ssid=$S; uci -q set wireless.ap_5g_2.key=$K" "$3" || exit 1
+sh "$D/hubpush.sh" "if [ -x /root/script/hasradio.sh ] && ! /root/script/hasradio.sh; then exit 0; fi; for s in ap_2g_1 ap_5g_1 ap_5g_2; do uci -q get wireless.\$s >/dev/null || continue; uci set wireless.\$s.ssid=$S && uci set wireless.\$s.key=$K || exit 1; done" "$3" || exit 1
 
 else
 echo "just a node"

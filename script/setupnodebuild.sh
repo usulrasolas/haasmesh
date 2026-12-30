@@ -27,7 +27,7 @@
 # A mesh-management SSH key is created once at ~/.haasmesh-meshkey (or $HAASMESH_MESHKEY): its public
 # half is authorised on every node, its private half goes into the hub image only.
 #
-# Wired hub devices (r4s) have no radio: they need no secrets file, get no wireless config, and
+# Wired hub devices (r4s) have no radio: they need no Wi-Fi keys (only ROOT_PW), get no wireless config, and
 # ship as the hub (192.168.2.1, DHCP on) instead of as a "new node" that looks for a parent.
 # Per-device extras:  haasmesh/device/<dev>/     is copied over files/ (image contents)
 #                     haasmesh/buildpatch/<dev>/ is copied over the OpenWrt tree (source patches)
@@ -177,8 +177,8 @@ else
   [ "$nradio" -ge 1 ] && [ "$nradio" -eq "$noff" ] || die "could not disable every radio in the publish build ($noff of $nradio)"
 fi
 
-# a freshly flashed node must not hand out DHCP leases until lookforparent.sh knows it is the hub
-# (stock lan DHCP is on; lookforparent.sh removes 'ignore' on the hub and sets it on nodes).
+# a node must never hand out DHCP leases: only the hub (R4S) does
+# (stock lan DHCP is on; a node keeps 'ignore'; the R4S enables DHCP in its own first-boot script).
 # A wired hub IS the hub from the first boot, so it keeps the stock file; its first-boot script sets the range.
 if [ $wired -eq 0 ]; then
 DHCP_STOCK=package/network/services/dnsmasq/files/dhcp.conf

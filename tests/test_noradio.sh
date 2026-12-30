@@ -102,4 +102,9 @@ check "flashled.sh exits 0 on an unknown model" env HAASMESH_SYSROOT="$R" sh "$S
 env HAASMESH_SYSROOT="$R" sh "$S2/flashled.sh" 0 > "$TMP/out" 2> "$TMP/err"
 check "flashled.sh says so on an unknown model" grep -qi "no led" "$TMP/out"
 refute "flashled.sh writes no error on an unknown model" test -s "$TMP/err"
+# ---- the hub must never be turned into a fresh node
+G="$TMP/gb"; mkdir -p "$G"; cp "$REPO/script/gobacktostatic.sh" "$REPO/script/hasradio.sh" "$G/"; printf 'echo 192.168.2.1\n' > "$G/myip.sh"
+: > "$LOG"; sh "$G/gobacktostatic.sh" > "$TMP/out" 2>&1
+refute "gobacktostatic.sh on the hub changes nothing (it would take the gateway off 192.168.2.1)" grep -q "ipaddr" "$LOG"
+check  "the monitor tab's reset warning says what a reset costs" grep -q "the hub loses its keys" "$REPO/monitor_tab.htm"
 finish

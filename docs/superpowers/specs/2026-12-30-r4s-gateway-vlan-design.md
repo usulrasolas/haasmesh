@@ -6,7 +6,8 @@ Tags: **[owner]** = decided or stated by the owner. **[call]** = design choice, 
 
 ## Intent
 - The NanoPi R4S is the gateway and firewall for the mesh **[owner]**. WAN is plain DHCP from the modem **[owner]**.
-- Everything hardwired meets at switches in one rack **[owner]**.
+- The switches are all in one rack at the house **[owner]**. One CF-EW72 connects there; the other two are in the barn and the
+  garage/shed, each connected to a more powerful router there **[owner]**.
 - Treat the switches as building blocks, with LAN and backhaul isolated from each other **[owner]**.
 - Move devices that accept PoE onto the PoE switch **[owner]**.
 - Bring dependencies up to date before the first deployment **[owner]**.
@@ -28,8 +29,14 @@ damage from passive PoE; no way back to the current setup.
 modem -- eth0 [R4S] eth1 ==trunk== [EdgeSwitch 48 750W] ==trunk== [TL-SG1024DE]
                                      |  LAN ports (VLAN 10) -- PCs, TL-SG1016
                                      |  backhaul ports (VLAN 20) -- RT3200, EA8300, Luma
-                                     |  backhaul + PoE (VLAN 20) -- CF-EW72 x3
+                                     |  backhaul + PoE (VLAN 20) -- CF-EW72 (house)
+                                                                      ~ Wi-Fi mesh ~
+                      barn:         CF-EW72 eth0 -- backhaul port [router] client ports -- wired clients
+                      garage/shed:  CF-EW72 eth0 -- backhaul port [router] client ports -- wired clients
 ```
+Assumed **[verify with owner]**: the barn and garage/shed reach the house over the Wi-Fi mesh, not by cable. They need no VLANs and no
+different images: the router's normal backhaul port (`lan3`/`lan4` on an RT3200) connects straight to the CF-EW72's `eth0`,
+with that site's existing power for the CF-EW72.
 | VLAN | Purpose | On the R4S |
 |---|---|---|
 | 10 | LAN: wired clients, switch management | `eth1.10`, port of `br-lan` |
@@ -81,7 +88,8 @@ accepts tagged frames for VLANs it does not belong to, so VLAN membership alone 
 | 0/1 | Trunk to R4S (10, 20 tagged; tagged frames only) | off |
 | 0/2 | Trunk to TL-SG1024DE (same) | off |
 | 0/3-0/12 | Backhaul (20 untagged) | off |
-| 0/13-0/16 | Backhaul for CF-EW72 (20 untagged) | auto (802.3af/at) |
+| 0/13 | Backhaul for the house CF-EW72 (20 untagged) | auto (802.3af/at) |
+| 0/14-0/16 | Spare backhaul (20 untagged) | off until needed |
 | 0/17-0/48 | LAN (10 untagged) | off |
 
 - The CLI modes are `poe opmode auto`, `passive24V`, `shutdown`. No port may be left in `passive24V`: the switch is second-hand, so check
@@ -91,12 +99,14 @@ accepts tagged frames for VLANs it does not belong to, so VLAN membership alone 
 - TL-SG1024DE **[call]**: port 1 trunk, 2-8 backhaul, 9-24 LAN, management `.251`. Its web page may answer on every VLAN **[verify]**;
   set a strong password. It is optional: the EdgeSwitch alone has enough ports today.
 - TL-SG1016: unmanaged, on a LAN port, isolation mode off if it has that switch.
-- PoE: CF-EW72 only (listed 802.3af/at, 48 V x 0.32 A = 15.4 W; three = 46 W). Check the label first **[verify]**.
+- PoE: CF-EW72 only (listed 802.3af/at, 48 V x 0.32 A = 15.4 W), and only the house unit. Check its label first **[verify]**.
+  The barn and garage/shed units keep the power they have now.
   The RT3200, EA8300, Luma and R4S keep their own supplies.
 
 ### Wiring rules
 1. A node's backhaul port goes to a backhaul port. A node's *client* port never goes to a LAN port (second path between the same networks).
 2. Once the R4S is the hub, every other node's WAN socket stays empty: a fresh node that finds no hub but has a WAN address makes itself the hub.
+   In the barn and garage/shed, the CF-EW72 cable goes in the router's backhaul port, never its WAN socket.
 3. At least one radio node stays wired, since the R4S has no radio.
 
 ## Dependency changes
@@ -113,7 +123,9 @@ accepts tagged frames for VLANs it does not belong to, so VLAN membership alone 
 2. Boot the R4S from the new card, with WAN connected, and bench-test it with one node of each type. This replaces the
    runbook's "RT3200 becomes the hub" step. Keep the bench off the live switch.
 3. Flash the remaining nodes in the runbook's order, then move the rack to the new switch layout and the R4S to the new card.
-4. If another device holds `192.168.2.1` today, it is reflashed as an ordinary node before the R4S goes live.
+4. The barn and garage/shed lose their link when either end moves to the new mesh key. Treat each site as one job: flash its router
+   and CF-EW72 together, on site, once the house CF-EW72 is on the new mesh. Expect that site to be offline until its pair is done.
+5. If another device holds `192.168.2.1` today, it is reflashed as an ordinary node before the R4S goes live.
 
 Rollback covers the gateway and switches. Reflashed nodes cannot rejoin the old mesh, so the old gateway card alone does not restore Wi-Fi.
 
@@ -128,6 +140,7 @@ On the bench:
 - Large frames: give two backhaul interfaces temporary addresses, then `ping -s 1532` (1532 + 28 = 1560) passes across every switch in the path.
 - Isolation: a laptop on a backhaul port gets no DHCP; `tcpdump ether proto 0x4305` on a LAN port shows nothing; tagged VLAN 20 frames sent into a LAN port do not arrive.
 - A fresh node on a backhaul port gets an address in `.2-.17` and uses `192.168.2.1` as gateway; pulling its cable moves it to the Wi-Fi mesh.
+- At the barn and garage/shed: `batctl o` on the site's router lists the R4S, and a wired client there reaches the internet.
 - From the WAN side, no R4S service answers. With a laptop directly on `eth1`, `192.168.3.1` answers.
 
 ## Left to the builder

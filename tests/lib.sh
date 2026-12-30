@@ -19,3 +19,13 @@ fake_tree() {
   cp "$REPO/tests/fixtures/dhcp.conf" "$t/package/network/services/dnsmasq/files/dhcp.conf"
   echo "$t"
 }
+
+# dump <file>: one "section.option=value" line per option/list (anonymous sections are named by type)
+dump() {
+  awk '
+    /^[ \t]*(#|$)/ { next }
+    $1=="config" { sec=($3!="")?$3:$2; gsub(/\047/,"",sec); next }
+    $1=="option" || $1=="list" { v=$0; sub(/^[ \t]*(option|list)[ \t]+[^ \t]+[ \t]+/,"",v); gsub(/^\047|\047$/,"",v); print sec "." $2 "=" v; next }
+    { print "BAD LINE " NR ": " $0; bad=1 }
+    END { exit bad }' "$1"
+}

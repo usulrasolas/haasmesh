@@ -1,11 +1,14 @@
 # The two Wi-Fi passphrases below are build-time placeholders, filled in by script/setupnodebuild.sh.
+# CF-EW72: 5 GHz radio is the mesh link only (channel 149, 40 MHz), no 5 GHz clients. Clients use 2.4 GHz.
+# 2.4 GHz and (where there is no mesh on it) the 5 GHz client channel are assigned from the node number when the
+# node joins (script/setchannels.sh); the channels here are only the starting values.
 
 config wifi-device 'radio0'
 	option type 'mac80211'
 	option path 'platform/ahb/18100000.wmac'
 	option band '2g'
-	option htmode 'HT40'
-	option channel 'auto'
+	option htmode 'HT20'
+	option channel '1'
 	option country 'US'
 
 config wifi-iface 'ap_2g_1'
@@ -23,7 +26,7 @@ config wifi-device 'radio1'
 	option type 'mac80211'
 	option path 'pci0000:00/0000:00:00.0'
 	option band '5g'
-	option htmode 'VHT80'
+	option htmode 'VHT40'
 	option channel '149'
 	option country 'US'
 
@@ -37,14 +40,3 @@ config wifi-iface 'mesh0'
 	option network 'bat_mesh0'
 	option key '__MESH_KEY__'
 	option encryption 'sae'
-
-config wifi-iface 'ap_5g_1'
-	option device 'radio1'
-	option network 'lan'
-	option mode 'ap'
-	option ssid 'HaasMeshNewNode'
-	option encryption 'psk2'
-	option key '__AP_KEY__'
-	option ieee80211r '1'
-	option ft_over_ds '1'
-	option ft_psk_generate_local '1'

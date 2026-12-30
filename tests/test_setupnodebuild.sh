@@ -26,7 +26,8 @@ check  "rt3200 with secrets succeeds" run "$SEC" "$t" rt3200
 check  "rt3200 fresh node has DHCP ignored" grep -q "option ignore" "$t/files/etc/config/dhcp"
 refute "rt3200 does not get the r4s overlay" test -e "$t/files/etc/overlay-marker"
 refute "rt3200 does not get the r4s bootloader patch" test -e "$t/package/boot/uboot-rockchip/patches/110-nanopi-r4s-1gb-ddr3.patch"
-check  "rt3200 keys are filled in" grep -q "test-mesh-key-1" "$t/files/etc/config/wireless"
+check  "rt3200 keys are filled in" grep -q "test-ap-key-12" "$t/files/etc/config/wireless"
+refute "rt3200 image has no placeholder left" grep -q "__[A-Z_]*KEY__" "$t/files/etc/config/wireless"
 
 t=$(fake_tree); rm "$t/haasmesh/etc/config/wireless_luma"
 refute "a radio device without its wireless file fails" run "$SEC" "$t" luma

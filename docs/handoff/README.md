@@ -16,9 +16,9 @@ Two agents help with the migration of the mesh to OpenWrt 25.12.7. Each starts f
 
 | Old address | Unit | Firmware | Link to old hub | Image it will get |
 |---|---|---|---|---|
-| `.1` (old hub) | RT3200 | snapshot r17341 (2021) | it is the hub | `rt3200` or `rt3200mesh` by room |
-| `.2` | RT3200 | snapshot r17341 | cable | `rt3200` or `rt3200mesh` by room |
-| `.3` | RT3200 | snapshot r17341 | cable | `rt3200` or `rt3200mesh` by room |
+| `.1` (old hub) | RT3200, mud/server room | snapshot r17341 (2021) | it is the hub | `rt3200mesh` |
+| `.2` | RT3200, living room | snapshot r17341 | cable | `rt3200` |
+| `.3` | RT3200, washroom | snapshot r17341 | cable | `rt3200mesh` |
 | `.5` | EA8300 (outbuilding) | 19.07.4 | radio | `ea8300`, two-stage migration (runbook 3b) |
 | `.8` | CF-EW72 (same outbuilding) | snapshot | radio, cabled to `.5` | `ew72` |
 | `.12` | Luma, master bedroom, no cable | snapshot r14933 (2020) | radio | `lumamesh` |
@@ -28,8 +28,7 @@ Two agents help with the migration of the mesh to OpenWrt 25.12.7. Each starts f
 | (off) | Luma "#11", for the centre of the house, cabled | unknown | not powered | `luma`; the first bench unit |
 | (off) | second EA8300 + CF-EW72 (other outbuilding) | unknown | not powered | `ea8300`, `ew72`; free bench units |
 
-Which RT3200 is in which room is NOT recorded: the owner must say which of `.1`/`.2`/`.3` are the server/mud-room and washroom units
-(both get `rt3200mesh`); the third gets `rt3200`.
+The living-room RT3200 (`.2`) is the only one without a mesh role, so it is the RT3200 to bench first.
 
 **Logins.** The RT3200s, `.5` and `.8` accept the old hub's SSH key. The Lumas refuse it but accept their own root password. Old units need
 the legacy SSH options of runbook 1a (`$OLD`). Passwords are typed by the owner; an agent never asks for one in chat and never writes one to a file.
@@ -40,7 +39,7 @@ the legacy SSH options of runbook 1a (`$OLD`). Passwords are typed by the owner;
 - EA8300 two-stage migration and socket mapping; CF-EW72 PoE type (label not read yet: 802.3af/at or 24 V passive) and its `eth0` jack;
   the EdgeSwitch configuration; the 1 GB R4S booting the new image; the mixed-vendor mesh at 40 MHz.
 
-**Open items for the owner:** identify the unnamed unit (label with `00:23:03:80:d3:01`); PoE label of the house CF-EW72; which RT3200 is in which room.
+**Open items for the owner:** identify the unnamed unit (label with `00:23:03:80:d3:01`); PoE label of the house CF-EW72.
 
 ## Rules for both agents
 1. One unit at a time. A fresh node comes up as `192.168.2.19`; two at once collide.

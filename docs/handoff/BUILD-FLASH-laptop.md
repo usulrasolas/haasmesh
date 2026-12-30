@@ -31,7 +31,7 @@ Old units need the legacy SSH options (`$OLD`, runbook 1a). The Lumas ask for th
 ## What to expect per device (all of it unverified until the first unit)
 | Device | Expected dry-run answer | Then |
 |---|---|---|
-| RT3200 (r17341) | refusal: "flash layout changes require bootloader update" or similar | runbook 3a, installer step. **Never `-F`.** Do `.2` or another single unit on the bench first and report exactly what it printed. |
+| RT3200 (r17341) | refusal: "flash layout changes require bootloader update" or similar | runbook 3a, installer step. **Never `-F`.** Do `.2` (living room, no mesh role) on the bench first and report exactly what it printed. |
 | Luma (r14933, no compat version) | "Image version mismatch ... force required", or "not supported by this image" | runbook 3c: the three checks, then `-F -n`. First on Luma #11, which is not in service. |
 | EA8300 (19.07.4) | two flashes and a bootloader setting | runbook 3b, step A then step B, on the bench only. First on the powered-off one. |
 | CF-EW72 | accepted silently, or a version message | runbook 3d. Read the PoE label before connecting it to the EdgeSwitch's PoE port. |
@@ -40,7 +40,7 @@ Old units need the legacy SSH options (`$OLD`, runbook 1a). The Lumas ask for th
 ## Bench first, in this order (none of it touches the live mesh)
 1. Luma #11: does it boot, does a known password get in, what does the dry run say, does the flash work, do the section 4 checks pass.
 2. The powered-off EA8300 + CF-EW72 pair: the two-stage migration, the socket mapping, the CF-EW72 flash, then the two cabled together.
-3. One RT3200 (the owner picks which room can do without it): the bootloader installer path.
+3. One RT3200, the living-room one at `.2` (it has no mesh role): the bootloader installer path.
 Report each result to the owner and in STATUS.md before the next.
 
 ## What you may not do

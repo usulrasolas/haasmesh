@@ -8,7 +8,7 @@ from the OpenWrt source. Nothing in it has been seen on your hardware yet; secti
 |---|---|
 | Subnet | `192.168.2.0/24`, one flat network for wired and Wi-Fi clients |
 | Gateway, DNS, DHCP | NanoPi R4S at `192.168.2.1` |
-| Node addresses | `192.168.2.2` to `.17`, handed out by the hub in order of joining (16 nodes at most) |
+| Node addresses | `192.168.2.2` to `.17`: a joining node takes the lowest address not yet in the hub's node list (16 nodes at most) |
 | Fresh node, before joining | `192.168.2.19` |
 | DHCP pool for clients | `192.168.2.20` to `.249` (230 addresses), 12 hour leases |
 | Switch management | EdgeSwitch `.250`, TL-SG1024DE `.251` |
@@ -56,11 +56,11 @@ is off (`mesh_fwding 0`) because batman-adv does the routing. Peers weaker than 
 | `eth0` (WAN socket) | To the modem. DHCP and DHCPv6 client. |
 | `eth1` (LAN socket) | To EdgeSwitch port 1, MTU 1560. Carries VLAN 10 tagged (`eth1.10`, LAN, MTU 1500, bridged with the mesh in `br-lan`), VLAN 20 tagged (`eth1.20`, batman-adv backhaul, MTU 1560) and the untagged service address. |
 | Addresses | `192.168.2.1/24` on `br-lan`; `192.168.3.1/24` on untagged `eth1`; WAN from the modem |
-| MAC addresses | Derived from the SD card's ID by OpenWrt, written into the config on first boot so they never change; backhaul uses `00:` + the last five octets of the LAN MAC. A new SD card therefore means new MAC addresses. |
+| MAC addresses | Derived from the SD card's ID by OpenWrt, written into the config on first boot so they never change (WAN, LAN socket, both VLANs and the `br-lan` bridge); backhaul uses `00:` + the last five octets of the LAN MAC. A new SD card therefore means new MAC addresses. `bat0` gets a random address on every boot, as on every node. |
 | Role | Always the hub: hostname `MaxwellMesh_1`, DHCP server on, alfred master. It never searches for a parent. |
-| Firewall | OpenWrt defaults: from the internet everything is refused except ping, DHCP renewals and the IPv6 housekeeping OpenWrt allows by default; LAN to internet is allowed with NAT. Extra zone `service`: a laptop on `192.168.3.x` can reach the R4S itself and nothing behind it. No port forwards. |
+| Firewall | OpenWrt defaults. To the R4S itself from the internet: everything refused except ping, DHCP renewals and IPv6 housekeeping (DHCPv6, MLD, ICMPv6). Through it to the LAN: nothing over IPv4 except IPsec (ESP and UDP 500), which OpenWrt forwards by default; over IPv6, ICMPv6 such as ping reaches LAN devices once the modem delegates a prefix. LAN to internet is allowed with NAT. Extra zone `service`: a laptop on `192.168.3.x` can reach the R4S itself and nothing behind it. No port forwards. |
 | LED | `red:power` is used by "flash LED"; WAN and LAN LEDs show link activity |
-| Factory reset | Returns to a working hub (the image is the hub configuration) |
+| Factory reset | Returns to what the installed image holds: a complete hub on a local image; on a release image a hub without root password or mesh-management key (runbook 3e) |
 
 ### 3.2 Belkin RT3200 / Linksys E8450 (UBI): three units, house.
 | | |
@@ -118,11 +118,11 @@ is off (`mesh_fwding 0`) because batman-adv does the routing. Peers weaker than 
 | Mesh Wi-Fi | 802.11s with SAE, separate passphrase (`MESH_KEY`) |
 | Wired backhaul | Not encrypted, not authenticated; isolated by VLAN 20 and by cabling |
 | Wi-Fi keys in images | In local images only. Release (`--publish`) images hold placeholders and ship with every radio switched off. |
-| Root login | SSH (dropbear, port 22), password and key login both allowed. Password: your `ROOT_PW` preset (stored as a SHA-512 hash), else none until you set one. Keys: your `SSH_PUBKEY` preset and the mesh-management key. |
+| Root login | SSH (dropbear, port 22), password and key login both allowed. Password: your `ROOT_PW` preset (stored as a SHA-512 hash), else none until you set one. Keys: your `SSH_PUBKEY` preset and the mesh-management key (local images; kept across updates, gone after a factory reset on a release image). |
 | Hub to nodes | The R4S holds the mesh-management private key and can run commands as root on every node (this is how the monitor tab works). Host keys are not checked on these connections (`StrictHostKeyChecking no`, as in the original project). |
 | Web interface | LuCI over HTTP on port 80, on the LAN only. HTTPS is not set up by this image. Session time-out is raised to 100 hours on the hub and on joined nodes (from the original project). |
-| Open on the LAN without a login | `/cgi-bin/newhaasnode` (accepts only a `192.168.2.N` address; used by joining nodes), `iperf3` server on port 5201 on every node, alfred (mesh information exchange) |
-| From the internet | Only the R4S faces it. Everything refused except ping and the DHCP/IPv6 housekeeping OpenWrt allows by default. No port forwards, no remote management. |
+| Open on the LAN without a login | the static pages on port 80 (node list `/allnodes.txt`, mesh map), `/cgi-bin/newhaasnode` (accepts only a `192.168.2.N` address; used by joining nodes), `iperf3` server on port 5201 on every node, alfred (mesh information exchange) |
+| From the internet | Only the R4S faces it; see its firewall row in 3.1. No port forwards, no remote management. |
 | Firmware updates | Signed: nodes verify a usign (Ed25519) signature over the checksum list, then the image checksum, then dry-run it, never install an equal or older release, and only take the image for their own board. **The signing key in the repository is still the placeholder: commit your real public key before building, or nodes cannot update themselves.** |
 | Script updates | Not signed: "Update these scripts from github" runs this repository's `master` as root on every node. Whoever controls the GitHub account controls the mesh. |
 | Installed but not configured | OpenVPN, banIP (both off until you set them up) |
@@ -146,15 +146,15 @@ is off (`mesh_fwding 0`) because batman-adv does the routing. Peers weaker than 
 | R4S: hub role, DHCP range, firewall zone, fixed MAC addresses | Committing your firmware signing key (once) |
 
 ## 7. Images
-Test builds made on 30 Dec 2026 with dummy Wi-Fi keys. The images you flash are the ones you build on your own machine with your secrets file.
+Test builds made on 30 Dec 2026 with dummy keys and every preset set, from the files as merged. Sizes in MiB (1 MiB = 1,048,576 bytes). The images you flash are the ones you build on your own machine with your secrets file.
 
 | Device | Image | Size | Flash limit | Built with |
 |---|---|---|---|---|
-| CF-EW72 | `...-ath79-generic-comfast_cf-ew72-squashfs-sysupgrade.bin` | 12.2 MB | about 15.8 MB | official ImageBuilder 25.12.7 + this repository's files |
-| RT3200 | `...-mediatek-mt7622-linksys_e8450-ubi-squashfs-sysupgrade.itb` | 16.4 MB | 128 MB NAND | same |
-| Luma | `...-ipq40xx-generic-luma_wrtq-329acn-squashfs-sysupgrade.bin` | 15.2 MB | 128 MB NAND | same |
-| EA8300 | `...-linksys_ea8300-squashfs-sysupgrade.bin` and `...-squashfs-factory.bin` (first migration) | 13.0 MB / 16.0 MB | 256 MB NAND | same |
-| R4S | `...-rockchip-armv8-friendlyarm_nanopi-r4s-squashfs-sysupgrade.img.gz` | 15.2 MB | SD card | full source build with the patched bootloader |
+| CF-EW72 | `...-ath79-generic-comfast_cf-ew72-squashfs-sysupgrade.bin` | 11.6 MiB | 15.8 MiB (16192 KiB) | official ImageBuilder 25.12.7 + this repository's files |
+| RT3200 | `...-mediatek-mt7622-linksys_e8450-ubi-squashfs-sysupgrade.itb` | 15.6 MiB | 128 MB NAND | same |
+| Luma | `...-ipq40xx-generic-luma_wrtq-329acn-squashfs-sysupgrade.bin` | 14.5 MiB | 128 MB NAND | same |
+| EA8300 | `...-linksys_ea8300-squashfs-sysupgrade.bin` and `...-squashfs-factory.bin` (first migration) | 12.4 MiB / 15.3 MiB | 256 MB NAND | same |
+| R4S | `...-rockchip-armv8-friendlyarm_nanopi-r4s-squashfs-sysupgrade.img.gz` | 14.5 MiB | SD card | full source build with the patched bootloader |
 
 The ImageBuilder images use OpenWrt's released packages, so they show that the package set and the files fit; your own source builds are what you flash.
 
@@ -168,7 +168,7 @@ The ImageBuilder images use OpenWrt's released packages, so they show that the p
 | The R4S bootloader really is built for DDR3 | built tree: `# CONFIG_RAM_ROCKCHIP_LPDDR4 is not set`, memory setup `rk3399-sdram-ddr3-1866` |
 | R4S image contents: no wireless config, both first-boot scripts, key files mode 600, no plain password, LuCI at the pinned commit, LED `red:power` | built root filesystem and device tree inspected |
 | R4S first-boot scripts with the image's own `uci` and `jsonfilter` (run under emulation): MACs, MTUs, hub DHCP range, hostname, firewall zone, root password hash and time zone all set; a second run changes nothing | emulated run against the built image |
-| All five devices' network and wireless files parse with the real `uci` | same |
+| The network files of all five devices and the wireless files of the four with radios parse with the real `uci` | same |
 | Port names, radio paths and band limits of all devices | OpenWrt device trees |
 | Every device's Ethernet driver accepts MTU 1560 | kernel and OpenWrt driver sources |
 | Signed updates: each board takes only its own image; replay, wrong key, wrong board refused | end-to-end test with real `usign` |

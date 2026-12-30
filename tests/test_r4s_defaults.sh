@@ -16,6 +16,7 @@ check "first run exits 0" runit 9a:11:22:33:44:55 9a:11:22:33:44:56
 did "WAN MAC pinned on eth0"            "set network.wan_dev.macaddr=9a:11:22:33:44:55"
 did "LAN MAC pinned on eth1"            "set network.eth1_dev.macaddr=9a:11:22:33:44:56"
 did "LAN MAC pinned on eth1.10"         "set network.eth1_lan.macaddr=9a:11:22:33:44:56"
+did "LAN MAC pinned on the bridge (the gateway address clients see)" "set network.br_lan.macaddr=9a:11:22:33:44:56"
 did "backhaul MAC is 00: + last five"   "set network.eth1_bh.macaddr=00:11:22:33:44:56"
 did "DHCP range starts at .20"          "set dhcp.lan.start=20"
 did "DHCP range holds 230 addresses"    "set dhcp.lan.limit=230"
@@ -35,6 +36,7 @@ network.wan_dev.macaddr=9a:11:22:33:44:55
 network.eth1_dev.macaddr=9a:11:22:33:44:56
 network.eth1_lan.macaddr=9a:11:22:33:44:56
 network.eth1_bh.macaddr=00:11:22:33:44:56
+network.br_lan.macaddr=9a:11:22:33:44:56
 firewall.haas_service=zone
 S
 check  "second run exits 0" runit 9a:aa:aa:aa:aa:01 9a:aa:aa:aa:aa:02

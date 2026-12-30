@@ -15,6 +15,7 @@ if valid_mac "$wan_mac"; then setonce network.wan_dev.macaddr "$wan_mac"; fi
 if valid_mac "$lan_mac"; then
   setonce network.eth1_dev.macaddr "$lan_mac"
   setonce network.eth1_lan.macaddr "$lan_mac"
+  setonce network.br_lan.macaddr "$lan_mac"     # the gateway address clients see; a bridge otherwise picks one per boot
   setonce network.eth1_bh.macaddr "00:${lan_mac#*:}"
 fi
 

@@ -21,7 +21,9 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
 6. **Never upload a local image.** The images you flash by hand contain your Wi-Fi keys. Only `--publish` builds are safe to put on GitHub.
 7. A reset of 5+ seconds on a running node erases its settings and password (your firmware's `rc.button/reset`), and so does
    "Reset node(s) to factory state" in the monitor tab. On a node that has since self-updated to a release image, the reset also leaves
-   **Wi-Fi off** (release images hold no real keys): reach it by wire at `192.168.2.19` and re-flash a local image with `sysupgrade -n`.
+   **Wi-Fi off** (release images hold no real keys), no root password and none of your SSH keys: reach it by wire and re-flash a local image with
+   `sysupgrade -n`. It is at `192.168.2.19` on a client port with no backhaul cable; with a backhaul cable it rejoins the hub and takes a free `.2`-`.17` address.
+   The R4S is a special case: see the end of section 3e.
 
 8. **Never cable an old-firmware node to a new one, or to a backhaul switch port.** Wired mesh links have no password: the cable would join the
    old and the new mesh, with two hubs and overlapping addresses. Flash first, cable second.
@@ -30,6 +32,8 @@ Items marked **[unverified]** are things I could not test from here. Stop and ch
 10. **Leave every node's `wan` socket empty.** The R4S is the only gateway. A fresh node that finds no hub but has a WAN address makes itself a second hub.
 11. **A node's client port never goes into a LAN port of the switch** (that makes a second path between the same networks). Wired clients plug
     into the switch's LAN ports or into a node's client ports.
+
+12. **Keep at least one radio node cabled to the switch.** The R4S has no radio; a wired node is the only bridge between it and the Wi-Fi mesh.
 
 ## 1. Prepare (once, on your build machine)
 1. Secrets file (outside the repo): see README, "Building images". **Pick new keys.** The old ones are in git history.
@@ -76,16 +80,19 @@ VLAN membership alone does not keep LAN and backhaul apart.
 **EdgeSwitch 48 750W.** It is second-hand, so trust nothing on it.
 1. Hold reset for more than 10 seconds (factory defaults). Connect a laptop to any port. The switch asks for DHCP and otherwise answers at
    `192.168.1.2` (give the laptop `192.168.1.100/24`). Log in with `ubnt` / `ubnt` and **change the password at once**. Update the firmware.
-2. **Before any router is plugged in**, check that no port is in 24 V passive PoE mode (`show poe status all`, or the PoE column of the port list).
+2. **Before any router is plugged in**, check that no port is in 24 V passive PoE mode (`show poe port all`, or the PoE column of the port list in the web page).
    Passive mode puts 24 V on the cable whether or not the device wants it; the RT3200, EA8300, Luma and R4S are not built for that.
 3. Configure it from the **serial console only** (RJ45 console port, 115200 baud, a USB serial cable). Not over ssh or the web page: the
    commands take every port out of VLAN 1 while the switch's own address is still there, so a network session dies half-way and a power
    cycle then discards everything. The commands follow the EdgeSwitch CLI Command Reference; firmware versions differ a little **[unverified on this unit]**.
    - Log in, then type `enable` yourself (it may ask for a password; pasting past that prompt would lose a line).
-   - Paste `switch/edgeswitch-48.cli`. It ends with `show vlan port all` and `show poe status all`: check that ports 1-2 are tagged members of
-     10 and 20, ports 3-16 are in VLAN 20, ports 17-48 in VLAN 10, and that only port 13 has PoE on.
-4. **Management last.** Paste `switch/edgeswitch-48-management.cli`. It moves the switch's own address to VLAN 10 (`192.168.2.250`) and ends with
-   `write memory confirm`, which saves the configuration without asking; without the save, a power cut undoes everything.
+   - Paste `switch/edgeswitch-48.cli`. It ends with four tables. Check them before going on:
+     `show vlan 10` and `show vlan 20`: ports 1-2 are tagged members of both; ports 17-48 are untagged members of 10 only; ports 3-16 of 20 only.
+     `show vlan port all`: ingress filtering is enabled on every port.
+     `show poe port all`: only port 13 is in mode auto; every other port is shut down; none is in 24 V passive mode.
+4. **Management last, typed by hand.** Type the lines of `switch/edgeswitch-48-management.cli` one at a time (do not paste: the first line may ask
+   "Are you sure you want to continue? (y/n)", and a pasted next line would answer it wrongly). Answer `y`. `show network` must then show
+   `192.168.2.250` and management VLAN 10. `write memory confirm` saves the configuration; without it a power cut undoes everything.
    Reach the switch afterwards at `192.168.2.250` from a LAN port (17-48).
 5. Ports 49-52 (SFP) stay in VLAN 1 and refuse tagged frames. Use them, with fiber, if a building is ever linked by cable (for example garage to shed through the conduit).
 
@@ -251,15 +258,20 @@ The whole of 3e is **[unverified on a real unit]**: the image builds, but only y
    passwd                                                    # only if you built without ROOT_PW
    ip -br addr show br-lan; ip -br addr show eth1            # 192.168.2.1/24 and 192.168.3.1/24
    ip link show eth1.20 | grep -o "mtu [0-9]*"               # mtu 1560
-   uci show network | grep macaddr                           # four lines; note them
+   uci show network | grep macaddr                           # five lines; note them
    batctl if                                                 # eth1.20: active
    ifstatus wan | grep '"address"'                           # an address from the modem
    ```
-   Reboot twice and compare the `macaddr` lines and `ip -br link`: the addresses must not change.
+   Reboot twice and compare the `macaddr` lines (five with the bridge) and `ip -br link`: the addresses of `eth0`, `eth1`, `eth1.10`, `eth1.20` and `br-lan` must not change.
+   Ignore `bat0`: batman-adv gives it a new random address on every boot, on every node.
 7. **If it does not boot** (no LEDs after power-on, or the SYS LED never starts blinking, and no answer at either address after five minutes):
    put the old card back and tell me. A USB serial adapter on the debug pins (1500000 baud, 3.3 V) shows what the bootloader says; without one there is
    nothing more to see. The fallback is a FriendlyWrt-based build, which is separate work.
-- A 5+ second reset, or "Reset node(s) to factory state", returns the R4S to a working hub: its image holds no Wi-Fi keys.
+- A 5+ second reset, or "Reset node(s) to factory state" (which includes the hub), returns the R4S to what its **installed image** holds.
+  On the card you wrote from a local image that is a complete hub. After it has updated itself to a release image, a reset leaves it routing,
+  but with **no root password and no mesh-management key**, so it can no longer command the nodes. Recover by writing the card again from your
+  local image, or copy `~/.haasmesh-meshkey` from the build machine to `/root/.ssh/id_rsa` on the R4S (mode 600) and set a password.
+  Do not run `setpasswds.sh` in that state: it would create a new key that no node trusts.
 - Later 25.12 updates use `script/updatefirmware.sh` like every other node (config kept).
 
 ## 4. First-boot checks (every unit)
@@ -303,7 +315,7 @@ Internet is down from step 1 until the first reflashed node is back, and each ou
    CF-EW72 `eth0` to the EA8300's backhaul socket. Check on the EA8300: `batctl o` lists the R4S, and a wired client reaches the internet.
 5. **Garage/shed.** The same, with the second EA8300, only after the first one is working.
 6. Built with the presets (section 1)? Then passwords, SSH keys and the Wi-Fi name are already in place: check with
-   `script/foreachnode.sh hostname` on the R4S, which must answer for every node without asking for a password.
+   `script/foreachnode.sh 'cat /proc/sys/kernel/hostname'` on the R4S, which must print `MaxwellMesh_N` for every node without asking for a password.
    Without presets: `script/setpasswds.sh '<password>'` on the R4S after each unit appears in `script/nodes.sh`.
 7. Without the `AP_SSID` preset, or to change the Wi-Fi name or password later: `script/setapssidpw.sh '<ssid>' '<password>'` on the R4S.
    A node that has not joined yet shows the temporary name `HaasMeshNewNode` either way.

@@ -55,6 +55,9 @@ vlan acceptframe admituntaggedonly
 vlan ingressfilter
 exit
 exit
+show vlan 10
+show vlan 20
 show vlan port all
-show poe status all
-! Read the two tables above, then paste switch/edgeswitch-48-management.cli.
+show poe port all
+! Check the four tables above against RUNBOOK.md section 1b, step 3. Then TYPE (do not paste) the lines
+! of switch/edgeswitch-48-management.cli.

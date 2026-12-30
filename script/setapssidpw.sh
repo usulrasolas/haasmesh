@@ -14,7 +14,7 @@ echo "master hub"
 for n in `sh "$D/nodes.sh"`; do
    if [ $n == "192.168.2.19" ]; then echo "skipping 192.168.2.19"; continue; fi # don't try to do this dummy node
    echo "Setting ssid to $S and a new pw for node $n "
-   ssh $n "/root/script/hasradio.sh || exit 0; uci set wireless.ap_2g_1.ssid=$S; uci set wireless.ap_2g_1.key=$K; uci set wireless.ap_5g_1.ssid=$S; uci set wireless.ap_5g_1.key=$K; uci set wireless.ap_5g_2.ssid=$S; uci set wireless.ap_5g_2.key=$K; uci commit; /root/script/wifi10s.sh &"
+   ssh $n "if [ -x /root/script/hasradio.sh ] && ! /root/script/hasradio.sh; then exit 0; fi; uci set wireless.ap_2g_1.ssid=$S; uci set wireless.ap_2g_1.key=$K; uci set wireless.ap_5g_1.ssid=$S; uci set wireless.ap_5g_1.key=$K; uci set wireless.ap_5g_2.ssid=$S; uci set wireless.ap_5g_2.key=$K; uci commit; /root/script/wifi10s.sh &"
 done
 
 else

@@ -58,10 +58,10 @@ check "gobacktostatic.sh still sets the new-node address" grep -qF "uci set netw
 # hub branch: the command sent to every node (the hub itself included) starts with the guard
 export FAKE_IP=192.168.2.1
 RADIO=0; run setapssidpw.sh NewSsid password123
-check "setapssidpw.sh (hub) guards the remote command" grep -q "^ssh 192.168.2.2 /root/script/hasradio.sh || exit 0; uci set wireless.ap_2g_1.ssid=" "$LOG"
-check "setapssidpw.sh (hub) reaches the hub itself too" grep -q "^ssh 192.168.2.1 /root/script/hasradio.sh || exit 0; " "$LOG"
+check "setapssidpw.sh (hub) guards the remote command" grep -q "^ssh 192.168.2.2 if \[ -x /root/script/hasradio.sh \] && ! /root/script/hasradio.sh; then exit 0; fi; uci set wireless.ap_2g_1.ssid=" "$LOG"
+check "setapssidpw.sh (hub) reaches the hub itself too" grep -q "^ssh 192.168.2.1 if \[ -x /root/script/hasradio.sh \] && ! /root/script/hasradio.sh; then exit 0; fi; " "$LOG"
 RADIO=0; run setmeshssidpw.sh NewMesh password123
-check "setmeshssidpw.sh (hub) guards the remote command" grep -q "^ssh 192.168.2.2 /root/script/hasradio.sh || exit 0; uci set wireless.mesh0.mesh_id=" "$LOG"
+check "setmeshssidpw.sh (hub) guards the remote command" grep -q "^ssh 192.168.2.2 if \[ -x /root/script/hasradio.sh \] && ! /root/script/hasradio.sh; then exit 0; fi; uci set wireless.mesh0.mesh_id=" "$LOG"
 
 # a name field that is empty or holds a placeholder must never be pushed to the nodes
 for bad in "" "no radio"; do
@@ -74,6 +74,9 @@ done
 refute "setpasswds.sh no longer overwrites a node's authorized_keys" grep -q "tee /etc/dropbear/authorized_keys" "$SC/setpasswds.sh"
 check  "setpasswds.sh adds the hub key to a node's authorized_keys" grep -q ">> /etc/dropbear/authorized_keys" "$SC/setpasswds.sh"
 check  "alfredinfo.sh only calls iwinfo where it exists" grep -q "command -v iwinfo" "$SC/alfredinfo.sh"
+
+# a node still on older scripts (no hasradio.sh yet) must get the change, not be skipped silently
+check  "the remote guard only skips a node that has hasradio.sh and no radio" grep -q '\[ -x /root/script/hasradio.sh \] && ! /root/script/hasradio.sh' "$SC/setapssidpw.sh"
 
 # flashled.sh against a fake /sys
 fakesys() { R="$TMP/sys.$1"; rm -rf "$R"; mkdir -p "$R/sys/firmware/devicetree/base" "$R/sys/class/leds/$3"; printf '%s' "$2" > "$R/sys/firmware/devicetree/base/model"; echo default-on > "$R/sys/class/leds/$3/trigger"; echo 1 > "$R/sys/class/leds/$3/brightness"; }

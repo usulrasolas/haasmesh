@@ -7,7 +7,7 @@ Tags: **[owner]** = decided or stated by the owner. **[call]** = design choice, 
 ## Intent
 - The NanoPi R4S is the gateway and firewall for the mesh **[owner]**. WAN is plain DHCP from the modem **[owner]**.
 - The switches are all in one rack at the house **[owner]**. One CF-EW72 connects there; the other two are in the barn and the
-  garage/shed, each connected to a more powerful router there **[owner]**.
+  garage/shed, each connected to a more powerful router there **[owner]**: the two EA8300s (matched from the runbook's fleet list).
 - Treat the switches as building blocks, with LAN and backhaul isolated from each other **[owner]**.
 - Move devices that accept PoE onto the PoE switch **[owner]**.
 - Bring dependencies up to date before the first deployment **[owner]**.
@@ -28,14 +28,14 @@ damage from passive PoE; no way back to the current setup.
 ```
 modem -- eth0 [R4S] eth1 ==trunk== [EdgeSwitch 48 750W] ==trunk== [TL-SG1024DE]
                                      |  LAN ports (VLAN 10) -- PCs, TL-SG1016
-                                     |  backhaul ports (VLAN 20) -- RT3200, EA8300, Luma
+                                     |  backhaul ports (VLAN 20) -- RT3200, Luma
                                      |  backhaul + PoE (VLAN 20) -- CF-EW72 (house)
                                                                       ~ Wi-Fi mesh ~
-                      barn:         CF-EW72 eth0 -- backhaul port [router] client ports -- wired clients
-                      garage/shed:  CF-EW72 eth0 -- backhaul port [router] client ports -- wired clients
+                      barn:         CF-EW72 eth0 -- backhaul port [EA8300] client ports -- wired clients
+                      garage/shed:  CF-EW72 eth0 -- backhaul port [EA8300] client ports -- wired clients
 ```
 Assumed **[verify with owner]**: the barn and garage/shed reach the house over the Wi-Fi mesh, not by cable. They need no VLANs and no
-different images: the router's normal backhaul port (`lan3`/`lan4` on an RT3200) connects straight to the CF-EW72's `eth0`,
+different images: the EA8300's normal backhaul port (`lan1`/`lan2`, socket mapping still **[verify]**) connects straight to the CF-EW72's `eth0`,
 with that site's existing power for the CF-EW72.
 | VLAN | Purpose | On the R4S |
 |---|---|---|
@@ -123,8 +123,9 @@ accepts tagged frames for VLANs it does not belong to, so VLAN membership alone 
 2. Boot the R4S from the new card, with WAN connected, and bench-test it with one node of each type. This replaces the
    runbook's "RT3200 becomes the hub" step. Keep the bench off the live switch.
 3. Flash the remaining nodes in the runbook's order, then move the rack to the new switch layout and the R4S to the new card.
-4. The barn and garage/shed lose their link when either end moves to the new mesh key. Treat each site as one job: flash its router
-   and CF-EW72 together, on site, once the house CF-EW72 is on the new mesh. Expect that site to be offline until its pair is done.
+4. The barn and garage/shed lose their link when either end moves to the new mesh key. Treat each site as one job, once the house
+   CF-EW72 is on the new mesh. Bring the EA8300 to the bench: it needs the runbook's two-stage migration (section 3b) and its port
+   mapping confirmed, which should not be done for the first time in the barn. Then reinstall it and flash that site's CF-EW72. Expect that site to be offline until its pair is done.
 5. If another device holds `192.168.2.1` today, it is reflashed as an ordinary node before the R4S goes live.
 
 Rollback covers the gateway and switches. Reflashed nodes cannot rejoin the old mesh, so the old gateway card alone does not restore Wi-Fi.

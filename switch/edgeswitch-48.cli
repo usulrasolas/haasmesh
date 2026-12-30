@@ -10,7 +10,8 @@
 !  2        trunk to the TL-SG1024DE (only if used)
 !  3-12     backhaul, one port per house node (VLAN 20 untagged)
 !  13       backhaul for the house CF-EW72, PoE 802.3af/at
-!  14-16    spare backhaul
+!  14-16    spare backhaul, SWITCHED OFF until needed ("no shutdown" on the port turns one on):
+!           a live spare backhaul port is an open door into the mesh
 !  17-48    LAN (VLAN 10 untagged)
 !  49-52    SFP, unused: left in VLAN 1, tagged frames refused
 terminal length 0
@@ -41,6 +42,9 @@ poe opmode shutdown
 exit
 interface 0/13
 poe opmode auto
+exit
+interface 0/14-0/16
+shutdown
 exit
 interface 0/17-0/48
 vlan pvid 10

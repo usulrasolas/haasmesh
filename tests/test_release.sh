@@ -46,4 +46,47 @@ update linksys,e8450-ubi; check "the RT3200 dry-runs its own image" grep -qxF "s
 refute "FriendlyWrt's board name (friendlyelec,...) is refused" update friendlyelec,nanopi-r4s
 check  "the refusal says there is no image for the board" grep -q "no image for board" "$TMP/err"
 refute "nothing is flashed for a refused board" test -s "$SU"
+
+# ---- the checks that make an update trustworthy (each must be able to fail: see the mutation notes in the PR)
+REL="$TMP/work/release"; cp -r "$REL" "$TMP/rel.orig"
+restore() { rm -rf "$REL"/*; cp "$TMP/rel.orig"/* "$REL"/; }
+update_as() { # update_as <installed version> <public key file> : board is the R4S
+  n=$((${n:-0}+1)); : > "$SU"; echo friendlyarm,nanopi-r4s > "$TMP/board"; echo "$1" > "$TMP/ver"
+  HAASMESH_FW_BASE=http://127.0.0.1:$PORT HAASMESH_FW_PUBKEY="$2" HAASMESH_FW_VERFILE="$TMP/ver" HAASMESH_FW_BOARDFILE="$TMP/board" \
+  HAASMESH_FW_WORKDIR="$TMP/fw$n" HAASMESH_FW_LOCK="$TMP/lock$n" HAASMESH_FW_MINFREE_KB=0 sh "$REPO/script/updatefirmware.sh" > "$TMP/out" 2> "$TMP/err"
+}
+check  "baseline: an older installed version updates" update_as 202601010000 "$TMP/key/pub"
+check  "baseline: the flash keeps the node's configuration (no -n)" sh -c "grep -q 'sysupgrade -T' '$SU' && ! grep -qE 'sysupgrade .*-n( |\$)' '$SU'"
+refute "the scheduled flash command keeps the configuration too" grep -qE "sysupgrade[^|;]*[[:space:]]-n" "$REPO/script/updatefirmware.sh"
+update_as 202612300600 "$TMP/key/pub"
+check  "the same version is not installed again" grep -q "No new firmware" "$TMP/out"
+refute "nothing is flashed for the same version" test -s "$SU"
+update_as 202612310000 "$TMP/key/pub"
+refute "a release older than the installed one is not flashed (no downgrade or replay)" test -s "$SU"
+usign -G -s "$TMP/key/sec2" -p "$TMP/key/pub2" >/dev/null 2>&1
+refute "a release signed with a different key is refused" update_as 202601010000 "$TMP/key/pub2"
+check  "the refusal says the signature is bad" grep -q "BAD SIGNATURE" "$TMP/err"
+refute "nothing is flashed with a bad signature" test -s "$SU"
+echo tampered >> "$REL/$R4S"
+refute "an image changed after signing is refused" update_as 202601010000 "$TMP/key/pub"
+check  "the refusal says the checksum does not match" grep -q "checksum mismatch" "$TMP/err"
+refute "nothing is flashed from a tampered image" test -s "$SU"
+restore; echo "0000000000000000000000000000000000000000000000000000000000000000  $R4S" >> "$REL/sha256sums"
+refute "a changed checksum list is refused" update_as 202601010000 "$TMP/key/pub"
+refute "nothing is flashed from a changed list" test -s "$SU"
+restore; echo CHANGE_ME > "$TMP/key/placeholder"
+refute "the placeholder signing key refuses every update" update_as 202601010000 "$TMP/key/placeholder"
+restore
+
+# ---- what must survive a firmware update on the hub
+for f in /root/.ssh/id_rsa /root/.ssh/id_rsa.pub /root/.ssh/known_hosts /www/allnodes.txt; do check "sysupgrade keeps $f" grep -qx "$f" "$REPO/keep.d/ssh"; done
+
+# ---- the join page needs no login: it may only ever add a node address 192.168.2.2 to .17
+W2="$TMP/www2"; mkdir -p "$W2" "$TMP/s2"; printf 'echo 192.168.2.1\n' > "$TMP/s2/myip.sh"; printf 'exit 0\n' > "$TMP/s2/arpflush.sh"
+cgi() { QUERY_STRING="newhaasnodeip=$1&extra=0" HAASMESH_WWW="$W2" HAASMESH_SCRIPTS="$TMP/s2" sh "$REPO/newhaasnode" > "$TMP/out" 2>&1; }
+: > "$W2/allnodes.txt"; cgi 192.168.2.5; check "the join page registers a node address" grep -qx 192.168.2.5 "$W2/allnodes.txt"
+cgi 192.168.2.5; check "registering twice adds one line" test "$(grep -c . "$W2/allnodes.txt")" = 1
+for bad in 192.168.2.1 192.168.2.19 192.168.2.18 192.168.2.200 192.168.2.999 '192.168.2.5;id' '192.168.2.<b>' 10.0.0.5 ''; do
+  cgi "$bad"; check "the join page refuses '$bad'" test "$(grep -c . "$W2/allnodes.txt")" = 1
+done
 finish

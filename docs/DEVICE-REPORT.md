@@ -170,6 +170,7 @@ Test builds made on 30 Dec 2026 with dummy keys and every preset set, from the f
 |---|---|---|---|---|
 | CF-EW72 | `...-ath79-generic-comfast_cf-ew72-squashfs-sysupgrade.bin` | 11.6 MiB | 15.8 MiB (16192 KiB) | official ImageBuilder 25.12.7 + this repository's files |
 | RT3200 | `...-mediatek-mt7622-linksys_e8450-ubi-squashfs-sysupgrade.itb` | 15.6 MiB | 128 MB NAND | same |
+| RT3200, `rt3200mesh` build | same file name as above | 15.6 MiB | 128 MB NAND | same |
 | Luma | `...-ipq40xx-generic-luma_wrtq-329acn-squashfs-sysupgrade.bin` | 14.5 MiB | 128 MB NAND | same |
 | EA8300 | `...-linksys_ea8300-squashfs-sysupgrade.bin` and `...-squashfs-factory.bin` (first migration) | 12.4 MiB / 15.3 MiB | 256 MB NAND | same |
 | R4S | `...-rockchip-armv8-friendlyarm_nanopi-r4s-squashfs-sysupgrade.img.gz` | 14.5 MiB | SD card | full source build with the patched bootloader |
@@ -179,14 +180,15 @@ The ImageBuilder images use OpenWrt's released packages, so they show that the p
 ## 8. What was verified here, and what only hardware can show
 | Verified without hardware | How |
 |---|---|
-| Every requested package survives `make defconfig`, five devices, local and release builds | real v25.12.7 tree with feeds at the pins |
+| Every requested package survives `make defconfig`, all six build names, local and release builds (`--publish rt3200mesh` is refused by design) | real v25.12.7 tree with feeds at the pins |
+| Radio roles: each build's wireless file read by the real `uci` shows the planned radios, channels, widths and mesh interfaces; `setchannels.sh` run against them with the real `uci` moves only the channels it should | emulated run |
 | Images build and fit | table above |
 | R4S network config is valid for OpenWrt's network manager; MTU and MAC handling; first-boot script | read against the netifd and OpenWrt sources by an independent reviewer; unit tests |
 | Bootloader patch applies to U-Boot 2025.10 and matches the DDR3 sibling boards | reviewer; source build |
 | The R4S bootloader really is built for DDR3 | built tree: `# CONFIG_RAM_ROCKCHIP_LPDDR4 is not set`, memory setup `rk3399-sdram-ddr3-1866` |
 | R4S image contents: no wireless config, both first-boot scripts, key files mode 600, no plain password, LuCI at the pinned commit, LED `red:power` | built root filesystem and device tree inspected |
 | R4S first-boot scripts with the image's own `uci` and `jsonfilter` (run under emulation): MACs, MTUs, hub DHCP range, hostname, firewall zone, root password hash and time zone all set; a second run changes nothing | emulated run against the built image |
-| The network files of all five devices and the wireless files of the four with radios parse with the real `uci` | same |
+| The network files of all five devices and the wireless files of the five radio builds parse with the real `uci` | same |
 | Port names, radio paths and band limits of all devices | OpenWrt device trees |
 | Every device's Ethernet driver accepts MTU 1560 | kernel and OpenWrt driver sources |
 | Signed updates: each board takes only its own image; replay, wrong key, wrong board refused | end-to-end test with real `usign` |

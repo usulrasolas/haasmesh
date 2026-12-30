@@ -6,6 +6,7 @@ for d in rt3200 luma ea8300 ew72; do
   check "wireless_$d parses" dump "$C/wireless_$d"
 done
 check "wireless_rt3200mesh parses" dump "$C/wireless_rt3200mesh"
+check "wireless_lumamesh parses" dump "$C/wireless_lumamesh"
 check "network_r4s parses" dump "$C/network_r4s"
 dump "$C/network_r4s" > "$TMP/r4s" 2>/dev/null
 has() { check "network_r4s: $1" grep -qxF "$1" "$TMP/r4s"; }

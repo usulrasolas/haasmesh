@@ -1,28 +1,30 @@
 # Channel plan: radio roles per build name, and channel assignment from the node number
 . "$(dirname "$0")/lib.sh"
 C="$REPO/etc/config"
-for d in rt3200 rt3200mesh luma ew72 ea8300; do dump "$C/wireless_$d" > "$TMP/w.$d" 2>/dev/null; done
+for d in rt3200 rt3200mesh luma lumamesh ew72 ea8300; do dump "$C/wireless_$d" > "$TMP/w.$d" 2>/dev/null; done
 has() { check "wireless_$1: $2" grep -qxF "$2" "$TMP/w.$1"; }
 hasnot() { refute "wireless_$1 has no $2" grep -q "^$2" "$TMP/w.$1"; }
 
 # every radio device: 2.4 GHz at 20 MHz, clients on it
-for d in rt3200 rt3200mesh luma ew72 ea8300; do has $d "radio0.band=2g"; has $d "radio0.htmode=HT20"; has $d "ap_2g_1.device=radio0"; has $d "ap_2g_1.encryption=psk2"; done
+for d in rt3200 rt3200mesh luma lumamesh ew72 ea8300; do has $d "radio0.band=2g"; has $d "radio0.htmode=HT20"; has $d "ap_2g_1.device=radio0"; has $d "ap_2g_1.encryption=psk2"; done
 # mesh radios: channel 149 at 40 MHz, and they agree on everything peers must share
-for d in rt3200mesh ew72 ea8300; do
+for d in rt3200mesh lumamesh ew72 ea8300; do
   has $d "radio1.channel=149"; has $d "mesh0.device=radio1"; has $d "mesh0.mode=mesh"; has $d "mesh0.mesh_id=HaasMesh"
   has $d "mesh0.encryption=sae"; has $d "mesh0.key=__MESH_KEY__"; has $d "mesh0.mesh_fwding=0"; has $d "mesh0.network=bat_mesh0"; has $d "mesh0.ifname=mesh0"
 done
-has ew72 "radio1.htmode=VHT40"; has ea8300 "radio1.htmode=VHT40"; has rt3200mesh "radio1.htmode=HE40"
+has ew72 "radio1.htmode=VHT40"; has ea8300 "radio1.htmode=VHT40"; has rt3200mesh "radio1.htmode=HE40"; has lumamesh "radio1.htmode=VHT40"
 # dedicated mesh radios carry no clients
 hasnot ew72 "ap_5g_1\\."; hasnot ea8300 "ap_5g_1\\."
 # EA8300 lower radio: clients, fixed non-radar channel inside its hardware range
 has ea8300 "ap_5g_2.device=radio2"; has ea8300 "radio2.channel=36"; has ea8300 "radio2.htmode=VHT80"
 # the server/mud-room RT3200 keeps mesh + clients on one radio
 has rt3200mesh "ap_5g_1.device=radio1"
+# the Luma with no backhaul cable (master bedroom) must mesh, or it can never join
+has lumamesh "ap_5g_1.device=radio1"; has lumamesh "ap_5g_1.encryption=psk2"; has lumamesh "radio1.path=platform/soc/a800000.wifi"
 # wired house nodes: no mesh, 5 GHz clients at 40 MHz on a plan channel
 for d in rt3200 luma; do hasnot $d "mesh0\\."; has $d "ap_5g_1.device=radio1"; has $d "radio1.channel=36"; done
 has rt3200 "radio1.htmode=HE40"; has luma "radio1.htmode=VHT40"
-for d in rt3200 rt3200mesh luma ew72 ea8300; do refute "wireless_$d leaves no channel on automatic" grep -q "channel=auto" "$TMP/w.$d"; check "wireless_$d sets the US regulatory domain on every radio" sh -c "test \$(grep -c '^radio[0-9]\\.country=US' '$TMP/w.$d') -eq \$(grep -c '^radio[0-9]\\.band=' '$TMP/w.$d')"; done
+for d in rt3200 rt3200mesh luma lumamesh ew72 ea8300; do refute "wireless_$d leaves no channel on automatic" grep -q "channel=auto" "$TMP/w.$d"; check "wireless_$d sets the US regulatory domain on every radio" sh -c "test \$(grep -c '^radio[0-9]\\.country=US' '$TMP/w.$d') -eq \$(grep -c '^radio[0-9]\\.band=' '$TMP/w.$d')"; done
 
 # ---- build names
 mkstub "$TMP/bin" make 'exit 0'
@@ -38,6 +40,15 @@ refute "rt3200mesh has no re-channel plan (its 5 GHz radio is the mesh)" test -e
 check  "rt3200mesh gets its mesh key filled in" grep -q "test-mesh-key-1" "$t/files/etc/config/wireless"
 refute "rt3200mesh --publish is refused (one release image per board)" run "$t" --publish rt3200mesh
 check  "the refusal points at --publish rt3200" grep -q "publish rt3200" "$t/out.log"
+t=$(fake_tree)
+check  "lumamesh builds" run "$t" lumamesh
+check  "lumamesh image keeps the mesh interface" grep -q "config wifi-iface 'mesh0'" "$t/files/etc/config/wireless"
+check  "lumamesh uses the Luma hardware profile" grep -qx "CONFIG_TARGET_ipq40xx_generic_DEVICE_luma_wrtq-329acn=y" "$t/.config"
+check  "lumamesh keeps the Luma's LED tool" grep -qx "CONFIG_PACKAGE_i2c-tools=y" "$t/.config"
+refute "lumamesh has no re-channel plan" test -e "$t/files/etc/haasmesh/chanplan5"
+check  "lumamesh gets its mesh key filled in" grep -q "test-mesh-key-1" "$t/files/etc/config/wireless"
+refute "lumamesh --publish is refused" run "$t" --publish lumamesh
+check  "the refusal points at --publish luma" grep -q "publish luma" "$t/out.log"
 for d in rt3200 luma; do
   t=$(fake_tree); check "$d builds" run "$t" $d
   refute "$d image has no mesh interface" grep -q "mode 'mesh'" "$t/files/etc/config/wireless"

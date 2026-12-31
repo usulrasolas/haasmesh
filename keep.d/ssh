@@ -2,3 +2,5 @@
 /root/.ssh/id_rsa.pub
 /root/.ssh/known_hosts
 /www/allnodes.txt
+/etc/haasmesh/keys/
+/etc/haasmesh/lock/

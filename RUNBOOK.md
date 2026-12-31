@@ -78,6 +78,8 @@ drive or chat, because they contain your keys.
    Use a new Wi-Fi name for the cutover, not the old mesh's: both run side by side for a while, and one name with two passwords makes every
    phone fail against whichever it hears. Leave the mesh name `HaasMesh` as built.
    `ROOT_PW` is required: a node without a root password lets any device on your network in as root, so the build stops without it.
+   **With `SSH_PUBKEY` set, a node takes no SSH passwords: you log in to nodes with that key** (the R4S and each node's web page still
+   take the root password). Add `RECOVERY_PUBKEY` (a second key kept offline) so a lost key is not a re-flash. See `docs/LOCKDOWN.md`.
    Add the other presets there too (`SSH_PUBKEY`, `AP_SSID`, `TIMEZONE`): then every node comes up with its root password,
    your SSH key, the real Wi-Fi name and the time zone already set, and the hub can command the nodes from the first boot.
 2. Signing key (not needed for the first flash, required for self-update later). `usign` is built with OpenWrt: after the first `make` it is at

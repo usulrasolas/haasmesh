@@ -1,6 +1,8 @@
 # Assist, Watch and Lockdown: unified design
 
-**Status: UNDER REVISION. Do not build from this version.** An [independent review](2026-12-31-lockdown-independent-review.md)
+**Status: SUPERSEDED by [docs/LOCKDOWN.md](../../LOCKDOWN.md), which is what was built.** Kept as the record of the first design.
+
+Earlier status: under revision. An [independent review](2026-12-31-lockdown-independent-review.md)
 found that its central claim (section 6) does not hold with the stated prerequisites, and proposes a simpler design. A decision
 by the owner is open (password login on the nodes). Nothing here is built.
 

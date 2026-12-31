@@ -39,6 +39,12 @@ if ! uci -q get firewall.haas_service >/dev/null; then
   uci set firewall.haas_service.input=ACCEPT
   uci set firewall.haas_service.output=ACCEPT
   uci set firewall.haas_service.forward=REJECT
+  # The internet side (the stock second zone, "wan"): say nothing to probes, and keep a rate-limited
+  # record of what was dropped for script/watch.sh fwlog. Nothing is opened; this only closes and records.
+  uci set firewall.@zone[1].input=DROP
+  uci set firewall.@zone[1].log=1
+  uci set firewall.@zone[1].log_limit=10/minute
+  uci set system.@system[0].log_size=1024
 fi
 uci commit
 exit 0

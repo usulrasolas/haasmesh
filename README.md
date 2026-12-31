@@ -19,6 +19,7 @@ hardware can prove are listed in [docs/DEVICE-REPORT.md](docs/DEVICE-REPORT.md) 
 | Brief a helper agent (coordinator on a PC, build and flash on a laptop) | [docs/handoff/](docs/handoff/) |
 | Understand why the network is laid out this way | [docs/superpowers/specs/](docs/superpowers/specs/) |
 | See what comes after the migration | [docs/ROADMAP.md](docs/ROADMAP.md) |
+| Lock the network down in an emergency, or let an assistant read the logs | [docs/LOCKDOWN.md](docs/LOCKDOWN.md) |
 | Build images, sign releases, run the tests | this file |
 
 ## The network in one screen
@@ -116,6 +117,8 @@ Optional presets, in the same file, make a flashed node need nothing typed on it
 <pre>
 ROOT_PW='root password, 8 or more characters'      # REQUIRED for local images (stored as a hash). Without it any device on the LAN is root; HAASMESH_ALLOW_NO_ROOT_PW=1 overrides
 SSH_PUBKEY='ssh-ed25519 AAAA... you@laptop'          # your own PUBLIC key, authorised on every node
+RECOVERY_PUBKEY='ssh-ed25519 AAAA... recovery'      # second owner key, kept offline (docs/LOCKDOWN.md)
+WATCH_PUBKEY='ssh-ed25519 AAAA... watch'            # read-only key for an assistant (docs/LOCKDOWN.md)
 AP_SSID='your Wi-Fi name'                            # used by a node once it has joined (otherwise HaasMeshWifi)
 TIMEZONE='America/Chicago'                           # a zone name from /usr/share/zoneinfo
 </pre>

@@ -22,6 +22,10 @@
 # Optional presets in the same file, so a flashed node needs nothing typed on it (local images only):
 #   ROOT_PW='root password, 8+ chars'        stored as a hash; set on first boot if root has none
 #   SSH_PUBKEY='ssh-ed25519 AAAA... you'     your own public key, authorised on every node
+#   RECOVERY_PUBKEY='ssh-ed25519 AAAA... r'  a second owner key kept OFFLINE (USB stick in a drawer): the way back in if the first is lost
+#   WATCH_PUBKEY='ssh-ed25519 AAAA... w'     read-only key for an assistant: it can only run script/watch.sh
+# A node built with SSH_PUBKEY takes no SSH passwords (keys only) and can be locked down (script/lockdown.sh).
+# HAASMESH_NODE_PASSWORD_SSH=1 in the environment keeps SSH passwords on nodes. The hub always keeps them.
 #   AP_SSID='Wi-Fi name, up to 32 chars'     used by a node once it has joined (default HaasMeshWifi)
 #   TIMEZONE='America/Chicago'               zone name as in /usr/share/zoneinfo
 # A mesh-management SSH key is created once at ~/.haasmesh-meshkey (or $HAASMESH_MESHKEY): its public
@@ -85,7 +89,7 @@ case "$HAASMESH_VERSION" in
 esac
 
 # ---- secrets and presets (local images only)
-MESH_KEY=; AP_KEY=; ROOT_PW=; SSH_PUBKEY=; AP_SSID=; TIMEZONE=; TZRULE=
+MESH_KEY=; AP_KEY=; ROOT_PW=; SSH_PUBKEY=; RECOVERY_PUBKEY=; WATCH_PUBKEY=; AP_SSID=; TIMEZONE=; TZRULE=
 MESHKEY=${HAASMESH_MESHKEY:-$HOME/.haasmesh-meshkey}
 if [ $publish -eq 0 ]; then
   SECRETS=${HAASMESH_SECRETS:-$HOME/.haasmesh-secrets}
@@ -119,6 +123,17 @@ if [ $publish -eq 0 ]; then
     [ "$(printf '%s\n' "$SSH_PUBKEY" | wc -l)" -eq 1 ] || die "SSH_PUBKEY must be a single line (one public key)"
     case "$SSH_PUBKEY" in *PRIVATE*) die "SSH_PUBKEY holds a PRIVATE key; put the .pub line there";; esac
     case "$SSH_PUBKEY" in "ssh-ed25519 "?*|"ssh-rsa "?*|"ecdsa-sha2-"?*" "?*) ;; *) die "SSH_PUBKEY must be one public key line (ssh-ed25519 ..., ssh-rsa ... or ecdsa-sha2-...)";; esac
+  fi
+  for kv in "RECOVERY_PUBKEY=$RECOVERY_PUBKEY" "WATCH_PUBKEY=$WATCH_PUBKEY"; do
+    kn=${kv%%=*}; k=${kv#*=}; [ -n "$k" ] || continue
+    [ -n "$SSH_PUBKEY" ] || die "$kn needs SSH_PUBKEY as well (the owner key comes first)"
+    [ "$(printf '%s\n' "$k" | wc -l)" -eq 1 ] || die "$kn must be a single line (one public key)"
+    case "$k" in *PRIVATE*) die "$kn holds a PRIVATE key; put the .pub line there";; esac
+    case "$k" in "ssh-ed25519 "?*|"ssh-rsa "?*|"ecdsa-sha2-"?*" "?*) ;; *) die "$kn must be one public key line";; esac
+    [ "$(echo "$k" | cut -d' ' -f2)" != "$(echo "$SSH_PUBKEY" | cut -d' ' -f2)" ] || die "$kn must be a DIFFERENT key from SSH_PUBKEY"
+  done
+  if [ -n "$RECOVERY_PUBKEY" ] && [ -n "$WATCH_PUBKEY" ]; then
+    [ "$(echo "$RECOVERY_PUBKEY" | cut -d' ' -f2)" != "$(echo "$WATCH_PUBKEY" | cut -d' ' -f2)" ] || die "WATCH_PUBKEY must differ from RECOVERY_PUBKEY"
   fi
   if [ -n "$AP_SSID" ]; then
     [ "${#AP_SSID}" -le 32 ] || die "AP_SSID must be at most 32 characters"
@@ -196,6 +211,9 @@ grep -q "option ignore" files/etc/config/dhcp || die "failed to add DHCP ignore 
 fi
 
 mkdir -p files/root; cp -r $H/script files/root/
+# lockdown: re-applied before the network on every boot (etc/init.d/haaslock)
+mkdir -p files/etc/init.d files/etc/rc.d; cp $H/etc/init.d/haaslock files/etc/init.d/; chmod 755 files/etc/init.d/haaslock
+ln -sf ../init.d/haaslock files/etc/rc.d/S11haaslock
 mkdir -p files/usr/lib/lua/luci/controller/myapp; cp $H/haas_mesh_tab.lua files/usr/lib/lua/luci/controller/myapp/
 mkdir -p files/usr/lib/lua/luci/view/myapp; cp $H/monitor_tab.htm files/usr/lib/lua/luci/view/myapp/
 mkdir -p files/www/cgi-bin; cp $H/newhaasnode files/www/cgi-bin/
@@ -222,7 +240,22 @@ echo "$HAASMESH_VERSION" > haasmesh-version.txt                      # feed this
 if [ $publish -eq 0 ]; then
   umask_old=$(umask); umask 077
   mkdir -p files/etc/dropbear
-  { [ -z "$SSH_PUBKEY" ] || printf '%s\n' "$SSH_PUBKEY"; cat "$MESHKEY.pub"; } > files/etc/dropbear/authorized_keys
+  WOPT='no-port-forwarding,no-agent-forwarding,no-X11-forwarding,no-pty,command="/root/script/watch.sh"'   # as in script/lockdown.sh
+  { [ -z "$SSH_PUBKEY" ] || printf '%s\n' "$SSH_PUBKEY"; [ -z "$RECOVERY_PUBKEY" ] || printf '%s\n' "$RECOVERY_PUBKEY"
+    cat "$MESHKEY.pub"; [ -z "$WATCH_PUBKEY" ] || printf '%s %s\n' "$WOPT" "$WATCH_PUBKEY"; } > files/etc/dropbear/authorized_keys
+  # lockdown (script/lockdown.sh): who is the owner, who is the hub, who may only watch
+  mkdir -p files/etc/haasmesh/keys; chmod 700 files/etc/haasmesh/keys
+  cp "$MESHKEY.pub" files/etc/haasmesh/keys/mgmt
+  [ -z "$WATCH_PUBKEY" ] || printf '%s\n' "$WATCH_PUBKEY" > files/etc/haasmesh/keys/watch
+  if [ -n "$SSH_PUBKEY" ]; then
+    { printf '%s\n' "$SSH_PUBKEY"; [ -z "$RECOVERY_PUBKEY" ] || printf '%s\n' "$RECOVERY_PUBKEY"; } > files/etc/haasmesh/keys/owner
+    [ $wired -eq 1 ] || [ -n "$HAASMESH_NODE_PASSWORD_SSH" ] || : > files/etc/haasmesh/keys-only
+    [ -n "$RECOVERY_PUBKEY" ] || echo "NOTE: no RECOVERY_PUBKEY. If the owner key is lost, the way back in to a node is its reset button." >&2
+  else
+    echo "NOTE: no SSH_PUBKEY: these units keep password login and lockdown is not available on them." >&2
+  fi
+  [ $wired -eq 0 ] || : > files/etc/haasmesh/keys/password-login
+  chmod 600 files/etc/haasmesh/keys/*
   chmod 700 files/etc/dropbear; chmod 600 files/etc/dropbear/authorized_keys
   if [ $wired -eq 1 ]; then      # the hub holds the private half
     mkdir -p files/root/.ssh; chmod 700 files/root/.ssh

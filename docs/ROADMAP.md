@@ -90,6 +90,8 @@ What is wrong with the old map:
 
 Requested 31 December 2026. **The design is one document: [assist-and-lockdown-design](superpowers/specs/2026-12-31-assist-and-lockdown-design.md)**,
 written after a [red-team analysis](superpowers/specs/2026-12-31-lockdown-red-team.md) of the first draft. Nothing is built.
+**An [independent review](superpowers/specs/2026-12-31-lockdown-independent-review.md) then found the design's central claim false
+as written and proposed a simpler one. The design is under revision; the table below is the intent, not the mechanism.**
 
 | Mode | Started by | Reach | Needs the R4S |
 |---|---|---|---|

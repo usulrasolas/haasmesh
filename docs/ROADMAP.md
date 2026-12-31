@@ -56,10 +56,16 @@ Gate: a guest device reaches the internet and nothing else, and the CF-EW72 imag
 
 Gate: an independent review passes.
 
-# Third wave: a new map and monitoring, on the R4S
+# Third wave: a new monitor page and map, on the R4S
 
-Added 31 December 2026 at the owner's request: replace the inherited "super-cool network map". It comes last because it draws on
-the central log, alerts and backups from group 1.
+Added 31 December 2026 at the owner's request: replace the whole inherited monitor page, including its "super-cool network map".
+It comes last because it draws on the central log, alerts and backups from group 1. Until then the hardened old page stays, because
+the first wave depends on its buttons (Wi-Fi change, firmware and script updates).
+
+What is wrong with the old page:
+- Units are bare IP addresses in text order (.12 before .2), with no room, device type or role.
+- A red or green dot per unit and nothing else: no link quality, no reason, no history beyond a count of failed pings.
+- Six "Run" boxes that print raw command output; results vanish on reload.
 
 What is wrong with the old map:
 - Every cabled unit is a mesh neighbour of every other through the switch, so n cabled units draw n(n-1) arrows (two per pair).
@@ -75,11 +81,12 @@ What is wrong with the old map:
 | Clients as a count per unit and band | Names on request, not on the map. |
 | History over days | Link quality, node up and down, internet up and down. |
 | Health per node | Firmware version, last backup, clock, uptime. |
-| Nodes only report | The old map code is removed from the nodes. |
+| Tests and actions as named buttons | Speed test, path trace, updates, Wi-Fi change: a fixed list (group 4), results kept with their time. |
+| Nodes only report | The old page and map code are removed from the nodes. |
 
 Default, open to change: a page in the R4S's own web interface behind its login, reachable from outside only over WireGuard.
 
-Gate: the old map is gone from every node. The feature set is then locked.
+Gate: the old page is gone from every node. The feature set is then locked.
 
 ## Decided against
 | Item | Why |

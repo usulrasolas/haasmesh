@@ -50,7 +50,7 @@ Gate: a guest device reaches the internet and nothing else, and the CF-EW72 imag
 | Monitor tab: a fixed list of actions instead of free command text | |
 | Monitor tab: send the session token and command in the request body, not the address | LuCI's legacy `XHR.post` appends them to the URL (`luci.js`, `Request.request`, case 'POST'). Encrypted in transit by HTTPS, but a password change then sits in a URL. |
 | Mesh-management key replaceable by a signed update | Today it changes only by re-flashing every unit. |
-| The R4S's management key limited to a fixed list of commands on the nodes | Today it is a root shell on every node, so a compromised R4S owns the mesh. Needed before lockdown means much. |
+| **First in this group:** the R4S's management key limited to a fixed list of commands on the nodes | Today it is a root shell on every node, so a compromised R4S owns the mesh. A prerequisite for Lockdown (design, section 3). |
 | Backhaul switch ports locked to their unit's address | Wired mesh links have no password. |
 | Unused upstream files removed | Less to audit. |
 | Canary updates | |
@@ -86,88 +86,22 @@ What is wrong with the old map:
 | Tests and actions as named buttons | Speed test, path trace, updates, Wi-Fi change: a fixed list (group 4), results kept with their time. |
 | Nodes only report | The old page and map code are removed from the nodes. |
 
-## Assist session (an AI helper, on demand only)
+## Assist, Watch and Lockdown (an AI helper on demand; taking command back from a gateway you no longer trust)
 
-Requested 31 December 2026: let an AI assistant on the owner's PC help diagnose the network, but only when asked for, for a limited
-time, and never as a service that is always listening.
+Requested 31 December 2026. **The design is one document: [assist-and-lockdown-design](superpowers/specs/2026-12-31-assist-and-lockdown-design.md)**,
+written after a [red-team analysis](superpowers/specs/2026-12-31-lockdown-red-team.md) of the first draft. Nothing is built.
 
-| Rule | How |
-|---|---|
-| Nothing listens when no session is open | No new daemon and no new port. The session rides on SSH to the R4S, which is already there. |
-| Opened by the owner, per session | A button on the new monitor page (or one command on the R4S) creates a one-session key and shows it once. |
-| Time limit | Default 30 minutes. The R4S removes the key at the deadline and at reboot; the wrapper also refuses after the deadline. |
-| Fixed list of questions, read-only by default | The key can only run one wrapper script (SSH forced command). It accepts named diagnostics, never free command text. |
-| Changes need a second, separate yes | Actions (block a device, restart a radio) are a second tier, each confirmed by the owner on the page. |
-| Everything is recorded | Each request and its answer go to the central log (group 1). |
-| Reach | LAN only, or over WireGuard (group 2). Never from the internet side. |
+| Mode | Started by | Reach | Needs the R4S |
+|---|---|---|---|
+| Assist | Owner, on the R4S's page | The R4S answers a fixed list of read-only questions for a limited time | Yes |
+| Watch | Owner, on the R4S's page | The same, relayed to every node, with all units logging at a short interval | Yes |
+| Lockdown ("Locking Down The Gibson") | Owner, from the PC, with a signature | Every node obeys only the owner's key until the period ends | No |
 
-Read-only diagnostics to start with: who is connected (per unit, per band, with signal), DHCP leases, devices never seen before,
-mesh links and quality, open connections and top talkers on the gateway, firewall drops, recent logins and failed logins, logs.
+Nothing listens when no session is open; every session ends by itself; the assistant can ask only named questions.
+Lockdown is built last, needs the fixed command lists of group 4 first, and starts with a physical step: unplug the R4S.
 
-The MCP server itself runs on the owner's PC next to the assistant and talks SSH to the R4S; the routers carry only the wrapper script.
-Names that devices choose for themselves (host names, network names) are passed as data and escaped, as on the map: they must never
-be able to instruct the assistant.
-
-### Follow-up that finishes wave 3: "Locking Down The Gibson" (the session rippled to every node)
-
-The owner's name for it. In scripts and logs the short name is `lockdown`.
-
-Requested 31 December 2026. One trigger on the R4S extends an assist session to the whole mesh, for the case where something looks
-wrong and every unit should be watched at once.
-
-| Rule | How |
-|---|---|
-| One trigger, hub outward | The R4S issues a session token (random, with a time to live) and sends it to every node over the management SSH it already has. |
-| The assistant still has one door | It talks only to the R4S. The R4S relays the fixed-list questions to the nodes and merges the answers. No node opens anything new. |
-| Each node keeps its own deadline | A node counts the time to live from when it received the token (no reliance on clocks agreeing) and stops answering after it, even if the R4S never says "close". |
-| Not all-or-nothing | Unlike a Wi-Fi change, a unit that cannot be reached must not block the rest: the answer lists which units did not report. |
-| What it adds while active | A snapshot of every unit at the start (clients, links, logins) to compare against; then client lists, links and logins from every unit at a short interval, into the central log. |
-| Visible | Every node's page shows "LOCKING DOWN THE GIBSON until hh:mm" and who opened it. One session at a time. |
-| Closing | "Close now" on the R4S ripples out the same way; the deadline closes it anyway. Shorter default than a normal session (15 minutes), renewable by the owner only. |
-| Read-only by itself | It widens where the questions go, not what may be done. Actions stay in the second tier, one confirmation each. |
-| The one action that fits the name | "Hold new devices": for the length of the session, devices never seen before get no address and no way out. Off unless the owner ticks it when opening the session. |
-
-#### Second trigger: from the owner's PC, without the R4S
-
-**Reviewed as an attacker would: [red-team analysis](superpowers/specs/2026-12-31-lockdown-red-team.md).** It found five gaps in
-the text below and lists ten changes (R1 to R10). Where the two differ, the analysis wins. The main ones: lockdown must also switch
-off password login on the nodes; restricting and granting must be separate messages; the PC must connect to a node, not to the
-rack switch; and the fixed command lists of group 4 become a prerequisite, built first.
-
-Required by the owner, 31 December 2026: it must work when the R4S is compromised or unreachable. That changes the trust model, so
-it is stated as a proof obligation rather than a feature list.
-
-Claim to hold: *a lockdown can be started, and is obeyed by every reachable node, using nothing the R4S knows.*
-
-1. Authority comes from a **lockdown key** (Ed25519, made with `usign`, which every image already carries). Its secret half lives on
-   the owner's PC only. Its public half is built into every image, next to the firmware key. It is a different key from the firmware
-   key, which stays offline. The R4S never holds either secret, so nothing on the R4S can forge or extend a lockdown.
-2. A lockdown is a small signed message: session id, time to live, options, and a counter. A node accepts it only if the signature
-   verifies and the counter is higher than the last one it accepted (so an old message cannot be replayed). Each node counts the
-   time to live itself.
-3. Delivery does not pass through the R4S: the PC sends the message to each node directly over SSH with the owner's own key, which
-   is already authorised on every node. The mesh still carries traffic between nodes when the R4S is off, but the R4S is the DHCP
-   server, so the PC needs a fixed address for this (192.168.2.100/24, as on the bench) and the nodes' SSH host keys saved beforehand.
-4. Because the message is signed, any node may also pass it to its neighbours: a forged or altered copy fails step 2. So a node the
-   PC cannot reach directly still gets it through the mesh. **[to design: which carrier; alfred is the candidate]**
-5. While an owner-signed lockdown is active, every node **stops accepting the R4S's management key**. A compromised R4S can then no
-   longer command the nodes. The key comes back when the session ends, or stays off if the owner says so.
-6. The assistant on the PC asks its fixed-list questions of each node directly, with a session key the signed message authorises.
-
-What this does not do, stated plainly:
-- The R4S is the only gateway. If it is compromised, traffic to the internet still passes through it until it is unplugged or its
-  SD card is replaced with the clone (group 1). Lockdown protects the nodes from the R4S, not the clients' traffic.
-- Today the R4S holds a key that is root on every node. A compromised R4S may have changed nodes before the lockdown began. Lockdown
-  stops further commands; only re-flashing with a signed image restores trust in a node.
-- So this depends on one more hardening item, added to group 4: the R4S's management key may run only a fixed list of commands on
-  the nodes, never a free shell. Then a compromised R4S could do far less in the time before lockdown.
-- If the PC itself is compromised, the lockdown key is too. It should sit in a file with a passphrase, used only for this.
-
-Built last, after the single-R4S assist session has been used for real.
-
-Looked at and not used: `morninglight-el/openwrt-mcp-server` (read 31 December 2026). It is an always-running service on the router
-with one fixed token over unencrypted HTTP, it needs an MQTT broker, two of its five commands restart the network, and it would add
-a compiled program to every image. That is the opposite of on-demand and time-limited.
+Looked at and not used: `morninglight-el/openwrt-mcp-server` (read 31 December 2026): an always-running service with one fixed
+token over unencrypted HTTP, an MQTT broker, and a compiled program in every image. The opposite of on-demand and time-limited.
 
 Default, open to change: a page in the R4S's own web interface behind its login, reachable from outside only over WireGuard.
 

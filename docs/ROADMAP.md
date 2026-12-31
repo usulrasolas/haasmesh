@@ -1,4 +1,4 @@
-# Roadmap: first wave, then second wave
+# Roadmap: first, second and third wave
 
 Agreed 31 December 2026. The first wave moves today's features onto the new foundation and adds nothing. Every item below waits
 until the cutover (RUNBOOK.md section 5) is finished, because nothing has run on the real hardware yet and each addition would be
@@ -51,10 +51,35 @@ Gate: a guest device reaches the internet and nothing else, and the CF-EW72 imag
 | Mesh-management key replaceable by a signed update | Today it changes only by re-flashing every unit. |
 | Backhaul switch ports locked to their unit's address | Wired mesh links have no password. |
 | Unused upstream files removed | Less to audit. |
-| Canary updates; one health page | |
+| Canary updates | |
 | Later: WPA2/WPA3 mixed mode; the channel planner on a schedule | |
 
-Gate: an independent review passes. The feature set is then locked.
+Gate: an independent review passes.
+
+# Third wave: a new map and monitoring, on the R4S
+
+Added 31 December 2026 at the owner's request: replace the inherited "super-cool network map". It comes last because it draws on
+the central log, alerts and backups from group 1.
+
+What is wrong with the old map:
+- Every cabled unit is a mesh neighbour of every other through the switch, so n cabled units draw n(n-1) arrows (two per pair).
+  The house alone has 7 cabled units: 42 arrows that say only "these are on the same switch".
+- Units are IP addresses and client devices are hardware addresses, with no rooms and no names.
+- It shows this instant only: no history, no health.
+- Every node carries the drawing code, including the CF-EW72 with the least flash.
+
+| Item | Note |
+|---|---|
+| One map served by the R4S | Units by room. The switch is one hub with a spoke per cabled unit: n lines instead of n(n-1). |
+| Cable and radio links told apart, quality shown | Radio links are the ones worth watching: the outbuildings and the fallback mesh. |
+| Clients as a count per unit and band | Names on request, not on the map. |
+| History over days | Link quality, node up and down, internet up and down. |
+| Health per node | Firmware version, last backup, clock, uptime. |
+| Nodes only report | The old map code is removed from the nodes. |
+
+Default, open to change: a page in the R4S's own web interface behind its login, reachable from outside only over WireGuard.
+
+Gate: the old map is gone from every node. The feature set is then locked.
 
 ## Decided against
 | Item | Why |

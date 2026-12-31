@@ -49,6 +49,7 @@ Gate: a guest device reaches the internet and nothing else, and the CF-EW72 imag
 |---|---|
 | Monitor tab: a fixed list of actions instead of free command text | |
 | Mesh-management key replaceable by a signed update | Today it changes only by re-flashing every unit. |
+| The R4S's management key limited to a fixed list of commands on the nodes | Today it is a root shell on every node, so a compromised R4S owns the mesh. Needed before lockdown means much. |
 | Backhaul switch ports locked to their unit's address | Wired mesh links have no password. |
 | Unused upstream files removed | Less to audit. |
 | Canary updates | |
@@ -124,6 +125,37 @@ wrong and every unit should be watched at once.
 | Closing | "Close now" on the R4S ripples out the same way; the deadline closes it anyway. Shorter default than a normal session (15 minutes), renewable by the owner only. |
 | Read-only by itself | It widens where the questions go, not what may be done. Actions stay in the second tier, one confirmation each. |
 | The one action that fits the name | "Hold new devices": for the length of the session, devices never seen before get no address and no way out. Off unless the owner ticks it when opening the session. |
+
+#### Second trigger: from the owner's PC, without the R4S
+
+Required by the owner, 31 December 2026: it must work when the R4S is compromised or unreachable. That changes the trust model, so
+it is stated as a proof obligation rather than a feature list.
+
+Claim to hold: *a lockdown can be started, and is obeyed by every reachable node, using nothing the R4S knows.*
+
+1. Authority comes from a **lockdown key** (Ed25519, made with `usign`, which every image already carries). Its secret half lives on
+   the owner's PC only. Its public half is built into every image, next to the firmware key. It is a different key from the firmware
+   key, which stays offline. The R4S never holds either secret, so nothing on the R4S can forge or extend a lockdown.
+2. A lockdown is a small signed message: session id, time to live, options, and a counter. A node accepts it only if the signature
+   verifies and the counter is higher than the last one it accepted (so an old message cannot be replayed). Each node counts the
+   time to live itself.
+3. Delivery does not pass through the R4S: the PC sends the message to each node directly over SSH with the owner's own key, which
+   is already authorised on every node. The mesh still carries traffic between nodes when the R4S is off, but the R4S is the DHCP
+   server, so the PC needs a fixed address for this (192.168.2.100/24, as on the bench) and the nodes' SSH host keys saved beforehand.
+4. Because the message is signed, any node may also pass it to its neighbours: a forged or altered copy fails step 2. So a node the
+   PC cannot reach directly still gets it through the mesh. **[to design: which carrier; alfred is the candidate]**
+5. While an owner-signed lockdown is active, every node **stops accepting the R4S's management key**. A compromised R4S can then no
+   longer command the nodes. The key comes back when the session ends, or stays off if the owner says so.
+6. The assistant on the PC asks its fixed-list questions of each node directly, with a session key the signed message authorises.
+
+What this does not do, stated plainly:
+- The R4S is the only gateway. If it is compromised, traffic to the internet still passes through it until it is unplugged or its
+  SD card is replaced with the clone (group 1). Lockdown protects the nodes from the R4S, not the clients' traffic.
+- Today the R4S holds a key that is root on every node. A compromised R4S may have changed nodes before the lockdown began. Lockdown
+  stops further commands; only re-flashing with a signed image restores trust in a node.
+- So this depends on one more hardening item, added to group 4: the R4S's management key may run only a fixed list of commands on
+  the nodes, never a free shell. Then a compromised R4S could do far less in the time before lockdown.
+- If the PC itself is compromised, the lockdown key is too. It should sit in a file with a passphrase, used only for this.
 
 Built last, after the single-R4S assist session has been used for real.
 

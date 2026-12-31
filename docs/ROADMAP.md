@@ -106,6 +106,24 @@ The MCP server itself runs on the owner's PC next to the assistant and talks SSH
 Names that devices choose for themselves (host names, network names) are passed as data and escaped, as on the map: they must never
 be able to instruct the assistant.
 
+### Follow-up that finishes wave 3: "watchtower" (the session rippled to every node)
+
+Requested 31 December 2026. One trigger on the R4S extends an assist session to the whole mesh, for the case where something looks
+wrong and every unit should be watched at once.
+
+| Rule | How |
+|---|---|
+| One trigger, hub outward | The R4S issues a session token (random, with a time to live) and sends it to every node over the management SSH it already has. |
+| The assistant still has one door | It talks only to the R4S. The R4S relays the fixed-list questions to the nodes and merges the answers. No node opens anything new. |
+| Each node keeps its own deadline | A node counts the time to live from when it received the token (no reliance on clocks agreeing) and stops answering after it, even if the R4S never says "close". |
+| Not all-or-nothing | Unlike a Wi-Fi change, a unit that cannot be reached must not block the rest: the answer lists which units did not report. |
+| What it adds while active | A snapshot of every unit at the start (clients, links, logins) to compare against; then client lists, links and logins from every unit at a short interval, into the central log. |
+| Visible | Every node's page shows "watchtower active until hh:mm" and who opened it. One session at a time. |
+| Closing | "Close now" on the R4S ripples out the same way; the deadline closes it anyway. Shorter default than a normal session (15 minutes), renewable by the owner only. |
+| Read-only | Watchtower widens where the questions go, not what may be done. Actions stay in the second tier, one confirmation each. |
+
+Built last, after the single-R4S assist session has been used for real.
+
 Looked at and not used: `morninglight-el/openwrt-mcp-server` (read 31 December 2026). It is an always-running service on the router
 with one fixed token over unencrypted HTTP, it needs an MQTT broker, two of its five commands restart the network, and it would add
 a compiled program to every image. That is the opposite of on-demand and time-limited.

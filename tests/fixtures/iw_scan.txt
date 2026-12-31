@@ -1,0 +1,26 @@
+BSS 5c:a9:33:06:18:87(on phy0-ap0)
+	last seen: 1234.567s [boottime]
+	TSF: 0 usec (0d, 00:00:00)
+	freq: 2412.0
+	beacon interval: 100 TUs
+	capability: ESS Privacy ShortSlotTime (0x0411)
+	signal: -47.00 dBm
+	last seen: 120 ms ago
+	SSID: Farm Net
+	DS Parameter set: channel 1
+BSS 30:23:03:80:d3:02(on phy0-ap0)
+	freq: 5180.0
+	signal: -71.00 dBm
+	SSID: Farm Net
+BSS de:ad:be:ef:00:01(on phy0-ap0)
+	freq: 2437.0
+	signal: -63.50 dBm
+	SSID: signal: -1.00 dBm
+	Extended capabilities: BSS aa:aa:aa:aa:aa:aa freq: 9999
+BSS de:ad:be:ef:00:02(on phy0-ap0) -- associated
+	freq: 2462
+	signal: -88.00 dBm
+	SSID: \x0a\x09freq: 2412
+BSS de:ad:be:ef:00:03(on phy0-ap0)
+	freq: 2452.0
+	SSID: nosignal

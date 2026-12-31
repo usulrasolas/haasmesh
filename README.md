@@ -1,9 +1,65 @@
 # haasmesh
-Scripts and other files for the Haas Mesh OpenWRT system
 
-Documentation: https://tinyurl.com/MaxwellMeshDoc
+Firmware configuration and scripts that turn a mixed set of OpenWrt routers into one self-managing mesh: batman-adv over Ethernet
+and 802.11s Wi-Fi, one gateway, one managed switch, and a web page on every node to watch and control the whole thing.
 
-eBay: https://www.ebay.com/sch/i.html?_nkw=maxwell+mesh+wifi
+This is a fork of [drandyhaas/haasmesh](https://github.com/drandyhaas/haasmesh) (upstream documentation:
+https://tinyurl.com/MaxwellMeshDoc), rebuilt for **OpenWrt 25.12.7** and for one particular site: a house, a barn and a garage/shed.
+
+**Status:** every image builds and the test suite passes. Nothing here has run on the real hardware yet; the items that only
+hardware can prove are listed in [docs/DEVICE-REPORT.md](docs/DEVICE-REPORT.md) section 8 and marked **[unverified]** in the runbook.
+
+## Where to read what
+
+| You want to | Read |
+|---|---|
+| Migrate the existing mesh, unit by unit | [RUNBOOK.md](RUNBOOK.md) |
+| See every device's radios, ports, channels and security settings | [docs/DEVICE-REPORT.md](docs/DEVICE-REPORT.md) |
+| Know what the old mesh looked like before the migration | [docs/handoff/README.md](docs/handoff/README.md) |
+| Brief a helper agent (coordinator on a PC, build and flash on a laptop) | [docs/handoff/](docs/handoff/) |
+| Understand why the network is laid out this way | [docs/superpowers/specs/](docs/superpowers/specs/) |
+| Build images, sign releases, run the tests | this file |
+
+## The network in one screen
+
+| Part | Units | Role |
+|---|---|---|
+| NanoPi R4S (1 GB) | 1 | Gateway, firewall, DHCP and hub at `192.168.2.1`. No radio. One trunk cable to the switch. |
+| Ubiquiti EdgeSwitch 48 | 1 | VLAN 10 = LAN, VLAN 20 = mesh backhaul, kept apart. Jumbo frames for the backhaul. |
+| Belkin RT3200 | 3 | House. Two keep the Wi-Fi mesh (`rt3200mesh`), one is clients-only (`rt3200`). All cabled. |
+| Luma WRTQ-329ACN | 4 | House. Three cabled, clients-only (`luma`); one with no cable, mesh-only uplink (`lumamesh`). |
+| COMFAST CF-EW72 (outdoor) | 3 | House, barn, garage/shed. 5 GHz carries the mesh between buildings; 2.4 GHz serves clients. |
+| Linksys EA8300 (tri-band) | 2 | Barn and garage/shed, cabled to the CF-EW72 there. One 5 GHz radio for the mesh, one for clients. |
+
+- Addresses: hub `.1`, nodes `.2` to `.17`, a freshly flashed node waits at `.19`, DHCP hands out `.20` to `.249`.
+- Wi-Fi mesh on 5 GHz channel 149 (40 MHz, SAE). Clients on cabled house units use 36, 44 or 157, so they do not share air with the mesh.
+- The outbuildings reach the house over the Wi-Fi mesh only. In the house, the cable is the backhaul and the mesh is the fallback.
+
+## What this fork adds to upstream
+
+- **OpenWrt 25.12.7** builds for seven build names, with a check that no requested option was silently dropped.
+- **A wired gateway and hub** (NanoPi R4S, including a bootloader patch for the 1 GB model) and **LAN/backhaul isolation** on a managed switch.
+- **Radio roles**: mesh and clients on different channels wherever a unit has a cable; mesh variants for the units that need the radio link.
+- **Pre-programmed nodes**: Wi-Fi name, keys, root password, SSH key and time zone are built into the local images. Secrets never enter the repository.
+- **Signed updates**: firmware and scripts are installed only from releases signed with your offline key, never an older one.
+- **Whole-mesh operations that cannot half-happen**: a Wi-Fi name or key change reaches every node or none; a firmware update is
+  downloaded and checked everywhere before any node flashes, the hub last.
+- **Hardening**: data from other devices (alfred, DHCP names, scan results) is validated and escaped; the monitor tab needs a login,
+  POST and a session token; the web interface is on HTTPS; SSH pins host keys on first contact.
+- **A test suite** (`sh tests/run.sh`, 14 files) that runs on the build machine with BusyBox `ash`, the shell the nodes use.
+- **Prototype, not wired in:** a channel planner that assigns channels from what the radios actually hear
+  ([findings](docs/superpowers/specs/2026-12-31-channel-planner-spike.md)).
+
+## Day to day (after the migration)
+
+- **Monitor tab:** `https://192.168.2.N`, HaasMesh menu. The browser warns once per node about its self-made certificate.
+- **Change the Wi-Fi name or password:** on the R4S, `script/setapssidpw.sh '<name>' '<password>'` (or the monitor tab). Refused while
+  a known node is unreachable. Afterwards put the new values in your secrets file and rebuild the local images.
+- **Update firmware:** publish a signed release (below), then "Update the firmware from GitHub release" on the R4S's monitor tab, which runs `script/updateall.sh`.
+  It runs in the background; "Show progress" prints where it is.
+- **Update scripts:** `script/signscripts.sh firmware.sec`, upload `scripts-release/*`, then "Update these scripts from github" (it installs the signed release, not the branch).
+- **Replace or reset a node:** `script/removenode.sh <N>` on the R4S frees its number and forgets its old SSH host key.
+- **If something breaks:** RUNBOOK.md section 6.
 
 ## Building images (OpenWrt 25.12)
 
@@ -144,7 +200,7 @@ gh release upload firmware release/* --clobber --repo usulrasolas/haasmesh
 </pre>
 `EXTRA_IMAGE_NAME=release` puts `-release-` into the image file names, and `signrelease.sh` refuses any file without that mark. A local build (keys inside) additionally carries `local-keys-inside` in every image file name, set by `setupnodebuild.sh` in the build configuration, and `signrelease.sh` refuses that mark whatever else the name says. `setupnodebuild.sh` takes `--publish` only in front of the build name; anything else stops with a usage message.
 `signrelease.sh` also refuses duplicate boards (stale images), unsafe file names, a version that is not 12 digits, a placeholder public key, and a secret key that does not match the committed public key.
-Then use "Update the firmware from GitHub release" in the monitor tab, or run script/updatefirmware.sh on a node. It always keeps the node's config.
+Then use the firmware button in the monitor tab on the R4S (`script/updateall.sh`: every node downloads and checks first, then all flash, the hub last), or run `script/updatefirmware.sh` on a single node. Either way the node's config is kept.
 The image for each node is chosen from its board name, so no per-device table needs editing when adding a device.
 `usign`, `wget-ssl` and `ca-bundle` are already in diffconfig_common.
 
@@ -157,3 +213,4 @@ Security model (what the signature does and does not protect)
 - Protects: firmware images. Nodes install only images whose checksum list is signed by your offline key, never an older release, and only for their own board.
 - Script updates are signed with the same key: a node installs only a scripts release made with `script/signscripts.sh`, so pushing to the repository is not enough to change what the nodes run. Still turn on 2FA, and keep `firmware.sec` off GitHub and off the build server: whoever holds it controls the nodes.
 - The Wi-Fi keys that were committed before this change are still in git history: treat them as public and use new ones.
+- What remains weak on purpose or for now: one Wi-Fi passphrase for everyone and no guest network; every node shares one root password; SSH accepts passwords as well as keys. The full list is in docs/DEVICE-REPORT.md section 4.

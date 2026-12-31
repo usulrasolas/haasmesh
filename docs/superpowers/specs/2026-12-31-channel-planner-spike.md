@@ -58,12 +58,13 @@ Input: the four cabled client-only radios free; mud room and washroom fixed on 1
 The living-room RT3200 and Luma `.14` both start on 36 and hear each other at -52 dBm; Luma `.15` and Luma #11 both start on 44
 and hear each other at -55 dBm; a neighbour's network sits on 44 at -62 dBm near `.15`.
 
-    SET luma14 157
+    SET living 157
     SET luma15 157
-    SET luma11 36
-    COST 106332.279000 1167.943000
+    COST 101128.600000 190.113000
 
-That is a 91-fold drop in co-channel power (19.6 dB). With invented inputs the numbers prove the arithmetic, not your house.
+Two radios move instead of four: the living-room unit and Luma `.15` share 157 because they barely hear each other (-78 dBm), which
+separates both strong pairs and takes `.15` off the neighbour's channel. Co-channel power drops 532-fold (27 dB). With invented
+inputs the numbers prove the arithmetic, not your house.
 
 ## What the source code proves about the scan
 Read from the exact versions in the 25.12.7 build tree:

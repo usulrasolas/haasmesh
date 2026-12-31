@@ -472,6 +472,13 @@ Isolation, once, with a laptop (replace `enp3s0`):
 - On a **LAN** port it gets `192.168.2.x`, and `sudo tcpdump -i enp3s0 -c 5 ether proto 0x4305` stays silent for a minute (no mesh frames on the LAN).
 - From outside (a phone on mobile data, or a port scan of your public address), the R4S answers ping and nothing else: no web page, no ssh.
 
+Clock and IPv6, once, on the R4S (it has no clock battery, and HTTPS downloads fail while its date is wrong):
+```bash
+date -u                                   # within a minute of the real UTC time a few minutes after boot; if not, NTP is not reaching out
+ip -6 addr show dev eth0 scope global     # empty: your provider gives no IPv6, nothing more to check
+```
+If the second command prints an address, repeat the outside test against that address: ping may answer, a web page and ssh must not.
+
 ## 5. Cut over the live mesh
 Internet is down from step 2 until step 3 is done, and each place is without Wi-Fi from the moment its unit is flashed until it has joined.
 The order matters: the two units that tie the Wi-Fi mesh to the wired side come first, the units that depend on the mesh come last.

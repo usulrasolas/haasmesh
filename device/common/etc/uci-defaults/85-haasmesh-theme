@@ -1,0 +1,4 @@
+#!/bin/sh
+# First boot of every image: put the look in place, or clean it up if this image was built plain (script/theme.sh)
+sh /root/script/theme.sh
+exit 0

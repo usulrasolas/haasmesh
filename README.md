@@ -47,7 +47,8 @@ hardware can prove are listed in [docs/DEVICE-REPORT.md](docs/DEVICE-REPORT.md) 
   downloaded and checked everywhere before any node flashes, the hub last.
 - **Hardening**: data from other devices (alfred, DHCP names, scan results) is validated and escaped; the monitor tab needs a login,
   POST and a session token; the web interface is on HTTPS; SSH pins host keys on first contact.
-- **A test suite** (`sh tests/run.sh`, 14 files) that runs on the build machine with BusyBox `ash`, the shell the nodes use.
+- **A synthwave look** for the web interface, the monitor page, the ssh login banner and the prompt (see "Look"; [preview](docs/theme-preview/)).
+- **A test suite** (`sh tests/run.sh`, 15 files) that runs on the build machine with BusyBox `ash`, the shell the nodes use.
 - **Prototype, not wired in:** a channel planner that assigns channels from what the radios actually hear
   ([findings](docs/superpowers/specs/2026-12-31-channel-planner-spike.md)).
 
@@ -173,6 +174,15 @@ A node on 19.07 or 21.02 cannot write a factory image at all (its upgrade code p
 Full steps and stop conditions are in RUNBOOK.md section 3b. Later 25.12 to 25.12 updates need none of this.
 
 A freshly flashed node (other than the R4S, which is the hub from its first boot) never serves DHCP: only the R4S does (the build writes `dhcp.lan.ignore=1` into the image only; it is not in `etc/`, so script updates never touch it).
+
+Look (on by default). `theme/` puts one stylesheet on top of LuCI's own Bootstrap theme, plus a login banner and prompt for interactive ssh sessions; commands sent over ssh are not affected.
+It adds no packages, loads nothing from the internet and changes no behaviour.
+<pre>
+HAASMESH_THEME=0 haasmesh/script/setupnodebuild.sh rt3200   # build an image with the plain look instead
+sh /root/script/theme.sh off                                # on a running node: plain look now, kept by script updates ("on" brings it back)
+</pre>
+A firmware update brings back whatever that image was built with, so build releases with the same setting. System, "Language and Style" still offers the stock themes.
+[docs/theme-preview/](docs/theme-preview/) has pictures and matching colours for your own terminal program.
 
 Updating nodes (firmware and scripts)
 <pre>

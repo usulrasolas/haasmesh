@@ -27,6 +27,8 @@
 # A mesh-management SSH key is created once at ~/.haasmesh-meshkey (or $HAASMESH_MESHKEY): its public
 # half is authorised on every node, its private half goes into the hub image only.
 #
+# Look: images carry the synthwave theme (theme/). HAASMESH_THEME=0 in the environment builds a plain one.
+#
 # Wired hub devices (r4s) have no radio: they need no Wi-Fi keys (only ROOT_PW), get no wireless config, and
 # ship as the hub (192.168.2.1, DHCP on) instead of as a "new node" that looks for a parent.
 # Per-device extras:  haasmesh/device/<dev>/     is copied over files/ (image contents)
@@ -63,6 +65,8 @@ wired=0
 case " $WIRED_HUB_DEVICES " in *" $dev "*) wired=1;; esac
 [ -f "$H/etc/config/network_$base" ] || die "no network_ config for '$base'"
 [ $wired -eq 1 ] || [ -f "$H/etc/config/wireless_$dev" ] || die "no wireless_ config for '$dev'"
+
+case "${HAASMESH_THEME:-1}" in 1|on) theme=1;; 0|off) theme=0;; *) die "HAASMESH_THEME must be 1 (default) or 0 (plain look)";; esac
 
 # ---- LuCI feed must be at the reviewed commit (README, "Building images")
 if [ -z "$HAASMESH_SKIP_LUCI_PIN" ] && [ -e feeds/luci/.git ]; then
@@ -200,6 +204,9 @@ cp -r $H/node_modules files/www/
 cp $H/dotbottom.html $H/dottop.html files/www/
 cp $H/index.html files/www/
 mkdir -p files/lib/upgrade/keep.d; cp $H/keep.d/ssh files/lib/upgrade/keep.d/
+# the look: applied, or cleaned up, on first boot by script/theme.sh (uci-defaults/85-haasmesh-theme)
+if [ $theme -eq 1 ]; then mkdir -p files/usr/share/haasmesh; cp -r $H/theme files/usr/share/haasmesh/
+else mkdir -p files/etc/haasmesh; echo off > files/etc/haasmesh/theme; fi
 # The version file must NOT be under /etc/config: sysupgrade keeps that directory, so the old
 # version would survive every update and the node would re-flash the same release forever.
 mkdir -p files/etc/haasmesh

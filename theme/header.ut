@@ -1,0 +1,8 @@
+{#
+ HaasMesh look: LuCI's own Bootstrap page header, in its dark mode, plus one stylesheet on top.
+ If a later LuCI changes that header, this still renders it; at worst the page looks plain.
+-#}
+{%
+	const page = render(() => include('themes/bootstrap/header', { theme: 'bootstrap-dark' }));
+	print(replace(page, '</head>', '<link rel="stylesheet" href="' + media + '/synth.css"></head>'));
+-%}

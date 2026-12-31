@@ -1,0 +1,262 @@
+/* HaasMesh synthwave look: colours and ornament on top of LuCI's Bootstrap theme (dark mode). No external resources.
+   tests/test_theme.sh computes the contrast of the --hm-* pairs used for text. */
+:root:root {
+	--hm-bg: #130826;
+	--hm-panel: #1f0f3d;
+	--hm-raised: #2c1656;
+	--hm-grid: #43206e;
+	--hm-line: #6b3fa8;
+	--hm-term: #08040f;
+	--hm-ink: #ece4ff;
+	--hm-dim: #bcaee3;
+	--hm-read: #9df5e6;
+	--hm-pink: #ff5cbe;
+	--hm-cyan: #3fe8ff;
+	--hm-cyan-dim: #1fa9cc;
+	--hm-yellow: #ffe15a;
+	--hm-up: #4dffa6;
+	--hm-up-dim: #25c07a;
+	--hm-down: #ff7385;
+	--hm-down-dim: #f2566c;
+	--hm-warn: #ffc24d;
+	--hm-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace;
+
+	/* LuCI's own variables, so every page follows */
+	--background-color-h: 262;
+	--background-color-s: 65%;
+	--background-color-l: 9%;
+	--background-color-high: var(--hm-bg);
+	--background-color-medium: var(--hm-panel);
+	--background-color-low: var(--hm-panel);
+	--text-color-h: 260;
+	--text-color-s: 100%;
+	--text-color-highest: #fff;
+	--text-color-high: var(--hm-ink);
+	--text-color-medium: var(--hm-dim);
+	--text-color-low: var(--hm-dim);
+	--border-color-high: var(--hm-line);
+	--border-color-medium: var(--hm-grid);
+	--border-color-low: var(--hm-raised);
+	--primary-color-high: var(--hm-cyan);
+	--primary-color-medium: var(--hm-cyan);
+	--primary-color-low: var(--hm-cyan-dim);
+	--on-primary-color: var(--hm-bg);
+	--error-color-high-rgb: 255, 115, 133;
+	--error-color-medium: var(--hm-down);
+	--error-color-low: var(--hm-down-dim);
+	--on-error-color: var(--hm-bg);
+	--success-color-high-rgb: 77, 255, 166;
+	--success-color-medium: var(--hm-up);
+	--success-color-low: var(--hm-up-dim);
+	--on-success-color: var(--hm-bg);
+	--warn-color-high: var(--hm-warn);
+	--warn-color-medium: var(--hm-warn);
+	--warn-color-low: var(--hm-yellow);
+	--on-warn-color: var(--hm-bg);
+	--font-mono: var(--hm-mono);
+	color-scheme: dark;
+}
+
+/* ---- every page: night sky, and a grid running to the horizon behind the content */
+html { background: var(--hm-bg); }
+body { background: transparent; }
+body::before {
+	content: "";
+	position: fixed;
+	z-index: -1;
+	left: -60%; right: -60%; bottom: 0;
+	height: 34vh;
+	transform: perspective(240px) rotateX(58deg);
+	transform-origin: 50% 100%;
+	background:
+		repeating-linear-gradient(90deg, var(--hm-grid) 0 1px, transparent 1px 64px),
+		repeating-linear-gradient(0deg, var(--hm-grid) 0 1px, transparent 1px 40px);
+	-webkit-mask: linear-gradient(transparent, #000 70%);
+	mask: linear-gradient(transparent, #000 70%);
+	pointer-events: none;
+}
+h1, h2, h3, h4, legend { letter-spacing: .03em; }
+h2 { color: var(--hm-pink); text-shadow: 0 0 12px rgba(255, 92, 190, .45); }
+h3, legend { color: var(--hm-cyan); }
+a:hover { color: var(--hm-yellow); }
+a:focus-visible, .btn:focus-visible, .cbi-button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--hm-yellow); outline-offset: 2px; }
+
+header {
+	background: linear-gradient(var(--hm-raised), var(--hm-bg));
+	border-bottom: 1px solid var(--hm-pink);
+	box-shadow: 0 1px 14px rgba(255, 92, 190, .4);
+	color: var(--hm-dim);
+}
+header a, .nav .dropdown-menu li a { color: var(--hm-ink); text-shadow: none; }
+header .brand { color: var(--hm-yellow); }
+header .brand:hover, header ul .active > a, .nav a:hover { color: var(--hm-cyan); }
+.dropdown-menu, .nav .dropdown-menu { background-color: var(--hm-panel); border-color: var(--hm-line); }
+.dropdown-menu a { color: var(--hm-ink); text-shadow: none; }
+.dropdown-menu a:hover, .nav .dropdown-menu li a:hover { background: var(--hm-grid); color: #fff; }
+.close, .close:hover { color: var(--hm-ink); text-shadow: none; }
+
+.tabs, .cbi-tabmenu {
+	--tab-inactive-background-color: var(--hm-panel);
+	--tab-inactive-text-color: var(--hm-dim);
+	--tab-inactive-hover-background-color: var(--hm-raised);
+	--tab-inactive-border-color: var(--hm-line);
+	--tab-active-border-color: var(--hm-line);
+}
+.tabs > .active, .cbi-tabmenu > .cbi-tab { color: var(--hm-yellow); }
+
+pre, textarea { font-family: var(--hm-mono); }
+pre, #syslog { background: var(--hm-term); color: var(--hm-read); border-color: var(--hm-line); }
+input, textarea, select, .cbi-dropdown:not(.btn):not(.cbi-button), .cbi-dynlist > .item { background: var(--hm-term); }
+input[type="checkbox"], input[type="radio"], .cbi-select select { background: none; }
+select[multiple] { background-color: var(--hm-term); }
+.btn, .cbi-button, .item::after {
+	--default-btn-background: linear-gradient(var(--hm-raised), var(--hm-panel));
+	text-shadow: none;
+}
+.btn:hover, .btn:focus, .cbi-button:hover, .cbi-button:focus, input:focus, button:hover, textarea:focus, select:focus, .cbi-dropdown[open] { --focus-color-rgb: 255, 92, 190; }
+.modal { border-color: var(--hm-pink); box-shadow: 0 0 24px rgba(255, 92, 190, .35); }
+.alert-message { background: linear-gradient(var(--hm-yellow), var(--hm-warn)); }
+.alert-message.notice, .modal.alert-message { background: var(--hm-panel); color: var(--hm-ink); }
+.alert-message:not(.notice):not(.modal) a:not(.btn) { color: inherit; text-decoration: underline; }
+.cbi-section-error { background: var(--hm-term); border-color: var(--hm-down); }
+.cbi-section-error ul li { color: var(--hm-down); }
+.cbi-title-ref { color: var(--hm-cyan); }
+.cbi-dropdown[open] > ul.dropdown { border-color: var(--hm-line); box-shadow: 0 0 8px var(--hm-line); }
+.ifacebox .ifacebox-head { background: var(--hm-raised); }
+.ifacebox .ifacebox-head.active { background: var(--hm-cyan); }
+.ifacebadge-active { border-color: var(--hm-cyan); }
+.cbi-progressbar > div { background: var(--hm-grid); box-shadow: inset 0 0 0 1px var(--hm-pink); }
+
+/* ---- monitor page: the console. Ornament only; every word and lamp state comes from the page itself */
+#haasmon { font-family: var(--hm-mono); color: var(--hm-ink); padding-bottom: 24px; }
+#haasmon > br { display: none; }
+#haasmon h2 {
+	position: relative;
+	margin: 8px 0 22px;
+	padding: 34px 20px 30px;
+	font: bold 30px/1.15 var(--hm-mono);
+	letter-spacing: .12em;
+	text-transform: uppercase;
+	color: var(--hm-yellow);
+	text-shadow: 0 0 2px var(--hm-bg), 0 0 16px rgba(255, 92, 190, .8);
+	border: 1px solid var(--hm-pink);
+	box-shadow: 0 0 18px rgba(255, 92, 190, .35), inset 0 0 40px rgba(107, 63, 168, .35);
+	overflow: hidden;
+	isolation: isolate;
+	background: linear-gradient(var(--hm-bg) 30%, var(--hm-raised) 76%, var(--hm-cyan) 76%, var(--hm-cyan) calc(76% + 1px), var(--hm-bg) calc(76% + 1px));
+}
+/* the sun, cut by its stripes and standing on the horizon */
+#haasmon h2::before {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	right: 7%; bottom: 24%;
+	width: 150px; height: 75px;
+	border-radius: 75px 75px 0 0;
+	background: linear-gradient(var(--hm-yellow), var(--hm-pink) 85%);
+	-webkit-mask: linear-gradient(#000 40%, transparent 40% 44%, #000 44% 56%, transparent 56% 62%, #000 62% 73%, transparent 73% 81%, #000 81% 90%, transparent 90%);
+	mask: linear-gradient(#000 40%, transparent 40% 44%, #000 44% 56%, transparent 56% 62%, #000 62% 73%, transparent 73% 81%, #000 81% 90%, transparent 90%);
+}
+#haasmon h2::after {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	left: -50%; right: -50%; bottom: 0;
+	height: 24%;
+	transform: perspective(60px) rotateX(50deg);
+	transform-origin: 50% 0;
+	background: repeating-linear-gradient(90deg, var(--hm-line) 0 1px, transparent 1px 44px), repeating-linear-gradient(var(--hm-line) 0 1px, transparent 1px 9px);
+}
+#haasmon h3 {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 12px;
+	margin: 18px 0 0;
+	padding: 6px 12px;
+	font: bold 14px/1.5 var(--hm-mono);
+	color: var(--hm-cyan);
+	background: linear-gradient(90deg, var(--hm-raised), var(--hm-panel));
+	border: 1px solid var(--hm-line);
+	border-left: 4px solid var(--hm-pink);
+}
+#haasmon h3::before { content: ">"; color: var(--hm-pink); }
+#haasmon h3 input { margin-left: auto; }
+/* terminal panes, with scanlines drawn behind the text */
+#haasmon pre, #haasmon #internet, #haasmon #nodes, #haasmon #map, #haasmon form {
+	margin: 0;
+	padding: 12px 14px;
+	font: 13px/1.5 var(--hm-mono);
+	color: var(--hm-read);
+	background: repeating-linear-gradient(transparent 0 2px, rgba(107, 63, 168, .16) 2px 3px) var(--hm-term);
+	border: 1px solid var(--hm-line);
+	border-top: 0;
+	border-radius: 0;
+	box-shadow: inset 0 0 28px rgba(63, 232, 255, .07);
+}
+#haasmon pre { overflow-x: auto; }
+#haasmon > pre:last-of-type { margin-bottom: 16px; }
+#haasmon form > br:last-child, #haasmon form > br:nth-last-child(2) { display: none; }
+#haasmon #internet, #haasmon #nodes { overflow-x: auto; line-height: 1.7; }
+#haasmon #map pre, #haasmon #nodes pre { padding: 0; border: 0; background: none; box-shadow: none; }
+#haasmon #map h4 { font: inherit; }
+#haasmon form { color: var(--hm-ink); }
+#haasmon form label { font: inherit; }
+#haasmon > input { margin: 12px 0; }
+#haasmon > input + pre { border-top: 1px solid var(--hm-line); }
+
+#haasmon table { width: 100%; margin-bottom: 10px; border: 1px solid var(--hm-grid); font-variant-numeric: tabular-nums; }
+#haasmon th { padding: 7px 12px; text-align: left; font-weight: normal; color: var(--hm-read); border-bottom: 1px solid var(--hm-grid); }
+#haasmon tr, #haasmon tr:nth-child(even) { background: none; }
+#haasmon tr:hover { background: var(--hm-panel); }
+#haasmon tr:first-child th { color: var(--hm-yellow); text-transform: uppercase; letter-spacing: .1em; border-bottom-color: var(--hm-pink); }
+#haasmon a { color: var(--hm-cyan); text-decoration: underline; text-underline-offset: 3px; }
+#haasmon a:hover { color: var(--hm-yellow); }
+
+/* lamps: shape and word as well as colour. The state is the class the node's scripts print. */
+#haasmon .greendot, #haasmon .reddot, #haasmon .yellodot {
+	width: auto; height: auto;
+	min-width: 6.5em;
+	padding: 2px 8px;
+	border: 1px solid;
+	border-radius: 2px;
+	background: var(--hm-term);
+	font: bold 12px/1.4 var(--hm-mono);
+	letter-spacing: .08em;
+	text-shadow: 0 0 8px;
+}
+#haasmon .greendot { color: var(--hm-up); }
+#haasmon .reddot { color: var(--hm-down); border-style: dashed; }
+#haasmon .yellodot { color: var(--hm-warn); }
+#haasmon .greendot::before { content: "\25CF  UP"; white-space: pre; }
+#haasmon .reddot::before { content: "\2715  DOWN"; white-space: pre; }
+#haasmon .yellodot::before { content: "\25B2  WARN"; white-space: pre; }
+#haasmon [onclick] { cursor: pointer; }
+
+#haasmon input { font: 13px/1.4 var(--hm-mono); border-radius: 2px; }
+#haasmon input[type="text"] { height: 32px; max-width: 100%; color: var(--hm-ink); border: 1px solid var(--hm-line); }
+#haasmon input[type="button"] {
+	padding: 5px 14px;
+	color: var(--hm-pink);
+	background: var(--hm-panel);
+	border: 1px solid var(--hm-pink);
+	word-break: normal;
+	white-space: normal;
+}
+#haasmon input[type="button"]:hover { color: var(--hm-bg); background: var(--hm-cyan); box-shadow: 0 0 12px rgba(63, 232, 255, .5); }
+
+@media (max-width: 600px) {
+	#haasmon h2 { padding: 18px 125px 34px 12px; font-size: 20px; letter-spacing: .06em; }
+	#haasmon h2::before { width: 100px; height: 50px; right: 4%; }
+	#haasmon th { padding: 7px 6px; }
+	#haasmon tr:first-child th { letter-spacing: 0; }
+	#haasmon .greendot, #haasmon .reddot, #haasmon .yellodot { min-width: 0; padding: 4px 6px; }
+	#haasmon input[type="button"] { min-height: 38px; }
+	#haasmon form input { width: 100%; margin: 4px 0; }
+	#haasmon form br { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	@keyframes hm-lamp { 50% { box-shadow: 0 0 10px var(--hm-down-dim); } }
+	#haasmon .reddot { animation: hm-lamp 2.4s ease-in-out infinite; }
+}

@@ -30,6 +30,9 @@ ln -fs /root/haasmesh/dotbottom.html /www/dotbottom.html
 ln -fs /root/haasmesh/dottop.html /www/dottop.html
 cp haasmesh/index.html /www/
 cp haasmesh/keep.d/ssh /lib/upgrade/keep.d/
+# the look (theme/): on unless /etc/haasmesh/theme says off
+mkdir -p /usr/share/haasmesh; rm -rf /usr/share/haasmesh/theme; ln -s /root/haasmesh/theme /usr/share/haasmesh/theme
+ash /root/script/theme.sh
 cd -
 
 echo "starting monitoring"

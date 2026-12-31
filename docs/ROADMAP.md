@@ -48,6 +48,7 @@ Gate: a guest device reaches the internet and nothing else, and the CF-EW72 imag
 | Item | Note |
 |---|---|
 | Monitor tab: a fixed list of actions instead of free command text | |
+| Monitor tab: send the session token and command in the request body, not the address | LuCI's legacy `XHR.post` appends them to the URL (`luci.js`, `Request.request`, case 'POST'). Encrypted in transit by HTTPS, but a password change then sits in a URL. |
 | Mesh-management key replaceable by a signed update | Today it changes only by re-flashing every unit. |
 | The R4S's management key limited to a fixed list of commands on the nodes | Today it is a root shell on every node, so a compromised R4S owns the mesh. Needed before lockdown means much. |
 | Backhaul switch ports locked to their unit's address | Wired mesh links have no password. |

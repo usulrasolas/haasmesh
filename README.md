@@ -18,6 +18,7 @@ hardware can prove are listed in [docs/DEVICE-REPORT.md](docs/DEVICE-REPORT.md) 
 | Know what the old mesh looked like before the migration | [docs/handoff/README.md](docs/handoff/README.md) |
 | Brief a helper agent (coordinator on a PC, build and flash on a laptop) | [docs/handoff/](docs/handoff/) |
 | Understand why the network is laid out this way | [docs/superpowers/specs/](docs/superpowers/specs/) |
+| See what comes after the migration | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | Build images, sign releases, run the tests | this file |
 
 ## The network in one screen

@@ -1,0 +1,66 @@
+# Roadmap: first wave, then second wave
+
+Agreed 31 December 2026. The first wave moves today's features onto the new foundation and adds nothing. Every item below waits
+until the cutover (RUNBOOK.md section 5) is finished, because nothing has run on the real hardware yet and each addition would be
+one more unknown on the day. A group starts only when the gate of the one before it is passed.
+
+Each group gets its own design document and tests before any of it is built. Nothing here is built yet, except the channel planner
+prototype ([findings](superpowers/specs/2026-12-31-channel-planner-spike.md)).
+
+## Before and during the cutover (checks, not features)
+- R4S clock correct after boot, and IPv6 inbound refused: RUNBOOK.md section 4.
+
+## Group 1: operations safety
+| Item | Note |
+|---|---|
+| Nightly config backup of every node, pulled to the R4S | Turns a dead unit into a short swap. |
+| A clone of the R4S SD card | The gateway is a single point of failure on a wearable card. |
+| One central log on the R4S, size-capped | For faults like an unexplained reboot. |
+| Alerts: node down, link weak, internet down | Sent to a phone. |
+| Self-recovery when a node loses the hub | Wi-Fi restart only, rate-limited. No automatic reboots. |
+
+Gate: a restore from backup has been done once, on purpose.
+
+## Group 2: gateway (R4S only)
+| Item | Note |
+|---|---|
+| Encrypted DNS to the upstream resolver | Hides lookups from the provider. |
+| All client DNS forced through the R4S | Otherwise devices with a built-in DNS address bypass it. |
+| WireGuard and dynamic DNS for remote admin | The only way in from outside. |
+| SQM (cake) on the WAN | Needs the measured line speed. |
+| Optional: ad and malware blocking by DNS | Expect an occasional site to whitelist. |
+
+Gate: remote login works from mobile data with only WireGuard open.
+
+## Group 3: Wi-Fi (the only group that changes every radio unit)
+| Item | Note |
+|---|---|
+| Guest network on its own VLAN, clients isolated | The largest security gain. |
+| IoT network | Same mechanism as guest. |
+| Management-frame protection, optional mode | After a test with the oldest client devices. |
+| Roaming help (802.11k/v); 802.11r as a trial on two units | 802.11r is known to upset some clients. |
+| Higher minimum 2.4 GHz rate | Test range in the barn first. |
+| Channel planner as a button on the hub | Needs the hardware answers listed in its findings. |
+
+Gate: a guest device reaches the internet and nothing else, and the CF-EW72 image still fits its flash.
+
+## Group 4: hardening and streamlining
+| Item | Note |
+|---|---|
+| Monitor tab: a fixed list of actions instead of free command text | |
+| Mesh-management key replaceable by a signed update | Today it changes only by re-flashing every unit. |
+| Backhaul switch ports locked to their unit's address | Wired mesh links have no password. |
+| Unused upstream files removed | Less to audit. |
+| Canary updates; one health page | |
+| Later: WPA2/WPA3 mixed mode; the channel planner on a schedule | |
+
+Gate: an independent review passes. The feature set is then locked.
+
+## Decided against
+| Item | Why |
+|---|---|
+| DNSSEC validation, for now | It fails closed when the clock is wrong, and the R4S has no clock battery. |
+| Key-only SSH, or one root password per node | A lost key or list means a reset on every unit. Owner's decision. |
+| Automatic reboots | They turn one fault into a loop. |
+| Radar-shared 5 GHz channels | A unit must leave the channel on radar, dropping its clients. |
+| Each node choosing its own channel | Uncoordinated; the hub decides. |

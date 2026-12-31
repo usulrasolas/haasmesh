@@ -4,6 +4,7 @@ Everything here shows invented sample data. None of it is installed on a node.
 
 - `index.html`: the real monitor page with a stand-in for the node. Open it in a browser.
 - `monitor-1600x1000.png`, `monitor-390x800.png`: pictures of it.
+- `lamps-changed.png`: change marks and degraded lamps, close up.
 - `terminal.png`, `terminal.txt`: the ssh login banner and prompt.
 - Rebuild all of it with `node docs/theme-preview/make.js` after changing `theme/` or `monitor_tab.htm`.
 

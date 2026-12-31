@@ -2,14 +2,14 @@
 . "$(dirname "$0")/lib.sh"
 T="$REPO/theme"; CSS="$T/synth.css"; M="$REPO/monitor_tab.htm"
 if command -v busybox >/dev/null 2>&1; then ASH="busybox ash"; else ASH=sh; fi
-for f in synth.css header.ut footer.ut sysauth.ut shell.sh; do check "theme/$f exists" test -s "$T/$f"; done
+for f in synth.css synth.js header.ut footer.ut sysauth.ut shell.sh; do check "theme/$f exists" test -s "$T/$f"; done
 check  "script/theme.sh exists" test -s "$REPO/script/theme.sh"
 
 # ---- offline, small, no new packages
-refute "no theme file loads anything from elsewhere (URL, @import, web font)" grep -rniE "https?:|@import|@font-face|src=|url\([\"']?(//|[^\"'d])" "$T"
+refute "no theme file loads anything from elsewhere (URL, @import, web font)" grep -rniE "https?:|@import|@font-face|src=[\"']?//|url\([\"']?(//|[^\"'d])" "$T"
 size=$(cat "$T"/* "$REPO/script/theme.sh" "$REPO/device/common/etc/uci-defaults/85-haasmesh-theme" 2>/dev/null | wc -c)
 check  "all theme files together are under 24 KB (now $size bytes)" test "$size" -gt 0 -a "$size" -lt 24576
-check  "theme/ holds text files only" test "$(find "$T" -type f ! -name '*.css' ! -name '*.ut' ! -name '*.sh' | wc -l)" -eq 0
+check  "theme/ holds text files only" test "$(find "$T" -type f ! -name '*.css' ! -name '*.js' ! -name '*.ut' ! -name '*.sh' | wc -l)" -eq 0
 refute "no managed diffconfig selects an extra LuCI theme" sh -c "cd '$REPO/etc/config' && cat diffconfig_common diffconfig_r4s diffconfig_rt3200 diffconfig_luma diffconfig_ea8300 diffconfig_ew72 | grep -q luci-theme"
 refute "the theme installs no package" grep -rqE "pkg_|apk |opkg " "$T" "$REPO/script/theme.sh"
 check  "the preview (screenshots) is left out of the scripts release" sh -c "cd '$REPO' && git check-attr export-ignore docs/theme-preview | grep -q ': set'"
@@ -20,6 +20,90 @@ check  "only postcmd() puts a response into the page as HTML" test "$(grep inner
 check  "the page has the 17 inline click handlers it always had, and no more" test "$(sed '/^<script>/,$d' "$M" | grep -oE ' on[a-z]+="' | wc -l)" -eq 17
 check  "the upstream attribution is still there" grep -q 'by DrAndyHaas. <a href="https://github.com/drandyhaas/haasmesh">' "$M"
 
+check  "the page's own script is byte for byte the one from before the theme" test "$(sed -n '/^<script>/,/^<\/script>/p' "$M" | sha256sum | cut -d' ' -f1)" = 7f42d61308250321154563756dd84db2b9abc9ad23b5b6171846a0c993c787ec
+JS="$T/synth.js"
+refute "the theme script writes no HTML, sends nothing and runs no timer" grep -qE "innerHTML|outerHTML|insertAdjacentHTML|document\.write|setAttribute|\.on[a-z]+ *=|XHR|XMLHttpRequest|fetch|sendBeacon|WebSocket|setInterval|setTimeout|requestAnimationFrame|localStorage|sessionStorage|cookie|Math\.random" "$JS"
+check  "only the theme's page header loads it" sh -c "grep -q 'synth.js' '$T/header.ut' && ! grep -q 'synth' '$M'"
+check "the README states the link quality and client steps the script uses" sh -c "set -- \$(sed -n 's/.*\(tq\|clients\): \[\([0-9]*\), \([0-9]*\)\].*/\2 \3/p' '$JS'); test \$# -eq 4 && grep -qF \"| link quality | \$1 or more | \$2 or more |\" '$REPO/README.md' && grep -qF \"| Wi-Fi clients | under \$3 | under \$4 |\" '$REPO/README.md'"
+for l in nodes internet; do
+  lim=$(sed -n "s/.*$l: \[\([0-9]*\), \([0-9]*\)\].*/\1 \2/p" "$JS" 2>/dev/null | head -n 1)
+  check "the README states the $l latency steps the script uses (${lim:-none})" sh -c "test -n '$lim' && grep -qF '| $l | under ${lim% *} ms | under ${lim#* } ms |' '$REPO/README.md'"
+done
+
+# ---- link quality and Wi-Fi clients, from data the mesh already has (script/nodelinks.sh)
+NL="$TMP/nl"; mkdir -p "$NL"; export HAASMESH_BATHOSTS="$NL/bat-hosts" BATO="$NL/o" A67="$NL/a67" NLLOG="$NL/log"; : > "$NLLOG"
+mkstub "$TMP/nlbin" batctl 'echo "batctl $*" >> "$NLLOG"; cat "$BATO"'
+mkstub "$TMP/nlbin" alfred 'echo "alfred $*" >> "$NLLOG"; cat "$A67"'
+i=1; : > "$HAASMESH_BATHOSTS"; while [ $i -le 12 ]; do printf 'AA:BB:CC:00:00:%02d a-192.168.2.%d\n' $i $i >> "$HAASMESH_BATHOSTS"; i=$((i+1)); done
+echo 'AA:BB:CC:00:00:99 a-192.168.2.<b>' >> "$HAASMESH_BATHOSTS"
+cat > "$BATO" <<'X'
+[B.A.T.M.A.N. adv 2025.4, MainIF/MAC: eth1.20/aa:bb:cc:00:00:01 (bat0/aa:bb:cc:00:01:01 BATMAN_IV)]
+   Originator        last-seen (#/255) Nexthop           [outgoingIF]
+ *     a-192.168.2.2    0.480s   (251)     a-192.168.2.2 [   eth1.20]
+       a-192.168.2.2    0.480s   ( 90)     a-192.168.2.3 [   eth1.20]
+ *     a-192.168.2.3    1.020s   ( 97)     a-192.168.2.2 [     mesh0]
+ *     a-192.168.2.4   95.000s   (255)     a-192.168.2.4 [   eth1.20]
+ *     a-192.168.2.5    0.100s   (300)     a-192.168.2.5 [   eth1.20]
+ *     a-192.168.2.6    0.100s   (9<b>)     a-192.168.2.6 [   eth1.20]
+ *     a-192.168.2.7    0.100s (      100.0)     a-192.168.2.7 [   eth1.20]
+ *     a-192.168.2.8    0.100s   (200) de:ad:be:ef:00:01 [   eth1.20]
+ * de:ad:be:ef:00:02    0.100s   (200) de:ad:be:ef:00:02 [   eth1.20]
+ *     a-192.168.2.<img src=x> 0.100s   (200)     a-192.168.2.9 [   eth1.20]
+ *     a-192.168.2.77    0.100s   (200)     a-192.168.2.77 [   eth1.20]
+ *     a-192.168.2.10    0.100s   (200)     a-192.168.2.10 [   eth1.20] <script>x</script>
+X
+S1='DE:AD:BE:EF:00:01 -55 dBm'; S2='DE:AD:BE:EF:00:02 -71 dBm'
+{ echo "{ \"aa:bb:cc:00:00:02\", \"phy0-ap0 = Channel: 6 (2.437 GHz) HT Mode: HT20 = $S1 $S2\\x0aphy1-ap0 = Channel: 36 (5.180 GHz) HT Mode: HE40 = $S1\\x0aphy1-mesh0 = Channel: 149 (5.745 GHz) HT Mode: HE40 = $S1 $S2\\x0a\" },"
+  echo "{ \"aa:bb:cc:00:00:03\", \"phy0-ap0 = Channel: 11 (2.462 GHz) HT Mode: HT20 = \\x0a\", 1 },"
+  echo "{ \"aa:bb:cc:00:00:04\", \"\" },"
+  echo "{ \"aa:bb:cc:00:00:05\", \"phy0-ap0 = Channel: 6 (2.437 GHz) = <img src=x onerror=alert(1)>\\x0a\" },"
+  echo "{ \"aa:bb:cc:00:00:06\", \"phy0-ap0 = Channel: 9999999 (x) = $S1\\x0a\" },"
+  echo "{ \"aa:bb:cc:00:00:07\", \"phy0-ap0 = Channel: unknown (unknown) = \\x0a\" },"
+  echo "{ \"aa:bb:cc:00:00:08\", \"mesh0 = Channel: 149 (5.745 GHz) = $S1\\x0a\" },"
+  echo "{ \"aa:bb:cc:00:00:09\", \"phy0-ap0 = Channel: 6 (2.437 GHz) = $S1 junk\\x0a\" },"
+  echo "{ \"aa:bb:cc:00:00:10\", \"bro\\\"ken \\\\ record\\x0a\" },"
+  echo "{ \"aa:bb:cc:00:00:99\", \"phy0-ap0 = Channel: 6 (2.437 GHz) = $S1\\x0a\" }, 192.168.2.11 \$(reboot)"
+  echo "clients 192.168.2.12 <script>x</script>"; } > "$A67"
+$ASH "$REPO/script/nodelinks.sh" > "$NL/out" 2>/dev/null
+cat > "$NL/want" <<'X'
+clients 192.168.2.2 2 on 2.4 GHz, 1 on 5 GHz
+clients 192.168.2.3 0 on 2.4 GHz
+tq 192.168.2.2 251 of 255, direct
+tq 192.168.2.3 97 of 255, via 192.168.2.2
+tq 192.168.2.8 200 of 255, via another node
+X
+sort "$NL/out" > "$NL/sorted"
+check  "nodelinks.sh reports the route in use and the clients per band, and drops every stale, malformed or hostile record" cmp "$NL/want" "$NL/sorted"
+[ -s "$NL/out" ] && cmp -s "$NL/want" "$NL/sorted" || diff "$NL/want" "$NL/sorted"
+check  "with one local read of each source, no ssh and no ping" test "$(sort "$NLLOG" | tr '\n' ';')" = "alfred -r 67;batctl o;"
+: > "$BATO"; : > "$A67"; check "no data at all gives no output and no error" test -z "$($ASH "$REPO/script/nodelinks.sh" 2>&1)"
+rm -f "$HAASMESH_BATHOSTS"; check "the same without a bat-hosts file" test -z "$($ASH "$REPO/script/nodelinks.sh" 2>&1)"
+
+# ---- node table: the ping time that was already measured is printed, and nothing else changes
+NS="$TMP/ns"; mkdir -p "$NS/script" "$NS/www"
+sed "s|/root/script|$NS/script|g; s|/www|$NS/www|g; s|/root/|$NS/|g" "$REPO/script/nodeshtml.sh" > "$NS/script/nodeshtml.sh"
+echo 'echo 192.168.2.1' > "$NS/script/myip.sh"; printf 'echo 192.168.2.1\necho 192.168.2.2\necho 192.168.2.12\n' > "$NS/script/nodes.sh"
+echo ':' > "$NS/script/allnodes.sh"   # ping by path below: BusyBox may prefer its own
+echo ':' > "$NS/script/alfredinfo.sh"; printf '192.168.2.1\n192.168.2.2\n192.168.2.12\n192.168.2.3\n' > "$NS/www/allnodes.txt"
+sed "s|^ping |$TMP/nbin/ping |" "$REPO/script/pingip.sh" > "$NS/script/pingip.sh"; printf '%s\n' 'echo "tq 192.168.2.2 251 of 255, direct"; echo "tq 192.168.2.3 90 of 255, direct"; echo "clients 192.168.2.2 2 on 2.4 GHz"; echo "clients 192.168.2.3 4 on 5 GHz"' > "$NS/script/nodelinks.sh"; chmod +x "$NS"/script/*
+mkstub "$TMP/nbin" ps 'echo alfredinfo; echo alfredinfo'
+mkstub "$TMP/nbin" ping 'echo x >> "$PINGLOG"; for a in "$@"; do h=$a; done
+case $h in *.3) echo "PING $h"; exit 1;; *.12) t="4.5<b>x";; *.2) t=12.345;; *) t=0.080;; esac
+echo "64 bytes from $h: seq=0 ttl=64 time=$t ms"; echo "64 bytes from $h: seq=1 ttl=64 time=99.000 ms"'
+export PINGLOG="$TMP/pings"; : > "$PINGLOG"
+$ASH "$NS/script/nodeshtml.sh" > "$TMP/table" 2>/dev/null
+check  "nodeshtml.sh prints the time of the ping it already made" grep -q 'class=greendot data-ms="12.345" onclick="flashNode(2)"' "$TMP/table"
+check  "with one ping command per node, as before" test "$(wc -l < "$PINGLOG")" -eq 4
+check  "a time that is not a number is left out" grep -q 'class=greendot data-ms="" onclick="flashNode(12)"' "$TMP/table"
+refute "and never reaches the page" grep -q '<b>' "$TMP/table"
+check  "a node that does not answer gets no time" test "$(grep -c 'class=reddot onclick="removeNode(3)"' "$TMP/table")" -eq 2
+cells() { tr -d '\n' < "$TMP/table" | sed 's/<tr>/\n/g' | grep "^<th>[^0-9]*\(http:..$1\"[^>]*>\)*$1<" | sed 's/.*<\/span><\/th>//'; }
+check  "the two new columns are plain text" test "$(cells 192.168.2.2)" = "<th>251 of 255, direct</th><th>2 on 2.4 GHz</th></tr>"
+check  "a node that reports nothing says 'no data'" test "$(cells 192.168.2.12)" = "<th>no data</th><th>no data</th></tr>"
+check  "a node that does not answer shows no old client count" sh -c "tr -d '\n' < '$TMP/table' | grep -q '90 of 255, direct</th><th>no data</th></tr></table>'"
+check  "the node that made the table has no link to itself" test "$(cells 192.168.2.1)" = "<th>this node</th><th>no data</th></tr>"
+check  "apart from the times the lamps are what they always were" sh -c "sed 's/ data-ms=\"[0-9.]*\"//' '$TMP/table' | grep -c 'class=greendot onclick=\"flashNode([0-9]*)\"></span>' | grep -qx 6"
+
 # ---- readability: WCAG contrast computed from the custom properties
 hex() { sed -n "s/^[[:space:]]*--hm-$1:[[:space:]]*\(#[0-9a-fA-F]\{6\}\);.*/\1/p" "$CSS" 2>/dev/null | head -n 1; }
 contrast() { awk -v a="$1" -v b="$2" '
@@ -29,11 +113,12 @@ contrast() { awk -v a="$1" -v b="$2" '
   function lum(s) { return 0.2126*ch(s,2)+0.7152*ch(s,4)+0.0722*ch(s,6) }
   BEGIN { if (length(a)!=7 || length(b)!=7) { print 0; exit }; x=lum(a); y=lum(b); if (x<y) { t=x; x=y; y=t }; printf "%.2f\n", (x+0.05)/(y+0.05) }'; }
 check  "the contrast formula is right (black on white is 21)" test "$(contrast '#000000' '#ffffff')" = 21.00
-for p in ink:bg dim:bg ink:grid dim:grid ink:panel dim:panel cyan:bg cyan:panel cyan-dim:bg pink:bg pink:panel yellow:panel ink:term read:term cyan:term up:term down:term warn:term up:panel down:panel bg:cyan bg:cyan-dim bg:up bg:up-dim bg:down bg:down-dim bg:yellow; do
+for p in ink:bg dim:bg ink:grid dim:grid ink:panel dim:panel cyan:bg cyan:panel cyan-dim:bg pink:bg yellow:term dim:term pink:panel yellow:panel ink:term read:term cyan:term up:term down:term warn:term up:panel down:panel bg:cyan bg:cyan-dim bg:up bg:up-dim bg:down bg:down-dim bg:yellow; do
   c=$(contrast "$(hex "${p%%:*}")" "$(hex "${p#*:}")")
   check "text --hm-${p%%:*} on --hm-${p#*:}: contrast $c is at least 4.5" awk "BEGIN { exit !($c >= 4.5) }"
 done
 check  "an up lamp also says UP"     sh -c "grep -E '\.greendot::before' '$CSS' | grep -q 'UP\"'"
+check  "a flash runs once and lasts at least a second (never more than 3 a second)" grep -qE 'animation: hm-flash [1-9][0-9.]*s [a-z-]+ 1;' "$CSS"
 check  "a down lamp also says DOWN" sh -c "grep -E '\.reddot::before' '$CSS' | grep -q 'DOWN\"'"
 check  "every animation sits behind prefers-reduced-motion: no-preference" awk '/prefers-reduced-motion: no-preference/ {ok=1} /animation|@keyframes/ && !ok {bad=1} END {exit bad || !ok}' "$CSS"
 
@@ -78,6 +163,7 @@ L=www/luci-static/haasmesh; D=etc/profile.d/00-haasmesh.sh
 mknode; check "theme.sh applies the theme" th
 check  "LuCI now uses it" test "$(media)" = /luci-static/haasmesh
 check  "its stylesheet is served" cmp "$CSS" "$N/$L/synth.css"
+check  "and its script" cmp "$T/synth.js" "$N/$L/synth.js"
 check  "LuCI's own stylesheet is reused, not copied" test "$(readlink "$N/$L/cascade.css")" = ../bootstrap/cascade.css
 check  "its templates are in place" cmp "$T/header.ut" "$N/usr/share/ucode/luci/template/themes/haasmesh/header.ut"
 check  "the shell drop-in is in place" cmp "$T/shell.sh" "$N/$D"
@@ -129,7 +215,7 @@ V="$REPO/docs/theme-preview"
 check  "the preview is marked as sample data" grep -q "SAMPLE DATA - preview only" "$V/index.html"
 refute "the real page is not" grep -rq "SAMPLE DATA" "$M" "$T"
 refute "the preview loads nothing from elsewhere" grep -qiE "@import|@font-face|<link|src=" "$V/index.html"
-check  "the preview is built from the current files (node docs/theme-preview/make.js)" sh -c "test -s '$V/index.html' && ! grep -vxFf '$V/index.html' '$CSS'"
+check  "the preview is built from the current files (node docs/theme-preview/make.js)" sh -c "test -s '$V/index.html' && ! grep -vxFf '$V/index.html' '$CSS' && ! grep -vxFf '$V/index.html' '$T/synth.js'"
 
 # ---- the real page in a browser: same requests, same output, theme on and off
 if ! command -v node >/dev/null 2>&1 || ! node -e "require('playwright')" 2>/dev/null; then

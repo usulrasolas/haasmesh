@@ -18,12 +18,12 @@ esac
 
 if [ "$(cat "$SW" 2>/dev/null)" != off ] && [ -s "$R$SRC/synth.css" ]; then
   mkdir -p "$WWW" "$TPL" "$R/etc/profile.d" "$R/etc/haasmesh"
-  # links, so nothing is stored twice: LuCI's own Bootstrap files stay the base, synth.css goes on top
+  # links, so nothing is stored twice; LuCI's own Bootstrap files stay the base
   for f in cascade.css mobile.css logo.svg logo_48.png; do ln -sf "../bootstrap/$f" "$WWW/$f"; done
-  ln -sf "$R$SRC/synth.css" "$WWW/synth.css"
+  for f in synth.css synth.js; do ln -sf "$R$SRC/$f" "$WWW/$f"; done
   for f in header footer sysauth; do ln -sf "$R$SRC/$f.ut" "$TPL/$f.ut"; done
   ln -sf "$R$SRC/shell.sh" "$RC"
-  # the drop-in draws our banner; of the stock one keep the release lines. A banner of your own is left alone.
+  # keep the release lines of the stock banner; a banner of your own is left alone
   if grep -q 'F R E E D O M' "$R/etc/banner" 2>/dev/null; then
     cp "$R/etc/banner" "$OLD" && sed '1,/F R E E D O M/d' "$OLD" > "$R/etc/banner"
   fi

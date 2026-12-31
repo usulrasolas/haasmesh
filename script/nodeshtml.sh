@@ -20,8 +20,9 @@ else
 fi
 
 pings=`for i in $allnodes ; do echo $i; /root/script/pingip.sh $i ; done | grep seq=0`
+links=`/root/script/nodelinks.sh`
 allgood=1
-echo "<table><tr> <th>Node IP</th> <th>Mesh</th> <th>Ping</th> </tr>"
+echo "<table><tr> <th>Node IP</th> <th>Mesh</th> <th>Ping</th> <th>Link quality</th> <th>Wi-Fi clients</th> </tr>"
 for n in $allnodes; do
   echo "<tr><th>"
   if [ "$n" == "$myip" ]; then
@@ -38,11 +39,17 @@ for n in $allnodes; do
   else echo "<span class="greendot" onclick=\"flashNode(${nn})\"></span>"; fi
 
   echo "</th><th>"
+  tq=`echo "$links" | sed -n "s/^tq $n //p"`; [ "$n" == "$myip" ] && tq="this node"
+  clients=`echo "$links" | sed -n "s/^clients $n //p"`
   echo $pings | grep "${n}:" >/dev/null
   if [ $? -eq 1 ]; then echo "<span class="reddot" onclick=\"removeNode(${nn})\"></span>"; allgood=0; echo `date +"[%m-%d %H:%M:%S]"` node_$nn >> /www/failedpings.txt
-  else echo "<span class="greendot" onclick=\"flashNode(${nn})\"></span>"; fi
+    clients=""   # the last count a silent node published says nothing
+  else
+    # the time that ping took: a plain number or nothing. The page shows it only with the theme on (theme/synth.js)
+    ms=`echo "$pings" | sed -n "s/^64 bytes from $n: .* time=\([0-9]\{1,5\}\.[0-9]\{1,3\}\) ms$/\1/p" | head -n 1`
+    echo "<span class="greendot" data-ms=\"$ms\" onclick=\"flashNode(${nn})\"></span>"; fi
 
-  echo "</th></tr>"
+  echo "</th><th>${tq:-no data}</th><th>${clients:-no data}</th></tr>"
 done
 echo "</table>"
 echo -n "Status as of `date`, script code version 1.01, firmware built on "

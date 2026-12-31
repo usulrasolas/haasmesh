@@ -29,15 +29,13 @@ header{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;padding:8px 1
 	--hm-warn: #ffc24d;
 	--hm-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace;
 
-	/* LuCI's own variables, so every page follows */
+	/* LuCI's own variables */
 	--background-color-h: 262;
 	--background-color-s: 65%;
 	--background-color-l: 9%;
 	--background-color-high: var(--hm-bg);
 	--background-color-medium: var(--hm-panel);
 	--background-color-low: var(--hm-panel);
-	--text-color-h: 260;
-	--text-color-s: 100%;
 	--text-color-highest: #fff;
 	--text-color-high: var(--hm-ink);
 	--text-color-medium: var(--hm-dim);
@@ -48,21 +46,16 @@ header{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;padding:8px 1
 	--primary-color-high: var(--hm-cyan);
 	--primary-color-medium: var(--hm-cyan);
 	--primary-color-low: var(--hm-cyan-dim);
-	--on-primary-color: var(--hm-bg);
 	--error-color-high-rgb: 255, 115, 133;
 	--error-color-medium: var(--hm-down);
 	--error-color-low: var(--hm-down-dim);
-	--on-error-color: var(--hm-bg);
 	--success-color-high-rgb: 77, 255, 166;
 	--success-color-medium: var(--hm-up);
 	--success-color-low: var(--hm-up-dim);
-	--on-success-color: var(--hm-bg);
 	--warn-color-high: var(--hm-warn);
 	--warn-color-medium: var(--hm-warn);
 	--warn-color-low: var(--hm-yellow);
-	--on-warn-color: var(--hm-bg);
 	--font-mono: var(--hm-mono);
-	color-scheme: dark;
 }
 
 /* ---- every page: night sky, and a grid running to the horizon behind the content */
@@ -79,15 +72,13 @@ body::before {
 	background:
 		repeating-linear-gradient(90deg, var(--hm-grid) 0 1px, transparent 1px 64px),
 		repeating-linear-gradient(0deg, var(--hm-grid) 0 1px, transparent 1px 40px);
-	-webkit-mask: linear-gradient(transparent, #000 70%);
 	mask: linear-gradient(transparent, #000 70%);
 	pointer-events: none;
 }
-h1, h2, h3, h4, legend { letter-spacing: .03em; }
 h2 { color: var(--hm-pink); text-shadow: 0 0 12px rgba(255, 92, 190, .45); }
 h3, legend { color: var(--hm-cyan); }
 a:hover { color: var(--hm-yellow); }
-a:focus-visible, .btn:focus-visible, .cbi-button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--hm-yellow); outline-offset: 2px; }
+:root :focus-visible { outline: 2px solid var(--hm-yellow); outline-offset: 2px; }
 
 header {
 	background: linear-gradient(var(--hm-raised), var(--hm-bg));
@@ -112,7 +103,6 @@ header .brand:hover, header ul .active > a, .nav a:hover { color: var(--hm-cyan)
 }
 .tabs > .active, .cbi-tabmenu > .cbi-tab { color: var(--hm-yellow); }
 
-pre, textarea { font-family: var(--hm-mono); }
 pre, #syslog { background: var(--hm-term); color: var(--hm-read); border-color: var(--hm-line); }
 input, textarea, select, .cbi-dropdown:not(.btn):not(.cbi-button), .cbi-dynlist > .item { background: var(--hm-term); }
 input[type="checkbox"], input[type="radio"], .cbi-select select { background: none; }
@@ -135,7 +125,7 @@ select[multiple] { background-color: var(--hm-term); }
 .ifacebadge-active { border-color: var(--hm-cyan); }
 .cbi-progressbar > div { background: var(--hm-grid); box-shadow: inset 0 0 0 1px var(--hm-pink); }
 
-/* ---- monitor page: the console. Ornament only; every word and lamp state comes from the page itself */
+/* ---- monitor page: the console */
 #haasmon { font-family: var(--hm-mono); color: var(--hm-ink); padding-bottom: 24px; }
 #haasmon > br { display: none; }
 #haasmon h2 {
@@ -153,7 +143,6 @@ select[multiple] { background-color: var(--hm-term); }
 	isolation: isolate;
 	background: linear-gradient(var(--hm-bg) 30%, var(--hm-raised) 76%, var(--hm-cyan) 76%, var(--hm-cyan) calc(76% + 1px), var(--hm-bg) calc(76% + 1px));
 }
-/* the sun, cut by its stripes and standing on the horizon */
 #haasmon h2::before {
 	content: "";
 	position: absolute;
@@ -162,7 +151,6 @@ select[multiple] { background-color: var(--hm-term); }
 	width: 150px; height: 75px;
 	border-radius: 75px 75px 0 0;
 	background: linear-gradient(var(--hm-yellow), var(--hm-pink) 85%);
-	-webkit-mask: linear-gradient(#000 40%, transparent 40% 44%, #000 44% 56%, transparent 56% 62%, #000 62% 73%, transparent 73% 81%, #000 81% 90%, transparent 90%);
 	mask: linear-gradient(#000 40%, transparent 40% 44%, #000 44% 56%, transparent 56% 62%, #000 62% 73%, transparent 73% 81%, #000 81% 90%, transparent 90%);
 }
 #haasmon h2::after {
@@ -190,7 +178,7 @@ select[multiple] { background-color: var(--hm-term); }
 }
 #haasmon h3::before { content: ">"; color: var(--hm-pink); }
 #haasmon h3 input { margin-left: auto; }
-/* terminal panes, with scanlines drawn behind the text */
+/* panes, with scanlines behind the text */
 #haasmon pre, #haasmon #internet, #haasmon #nodes, #haasmon #map, #haasmon form {
 	margin: 0;
 	padding: 12px 14px;
@@ -218,11 +206,12 @@ select[multiple] { background-color: var(--hm-term); }
 #haasmon tr, #haasmon tr:nth-child(even) { background: none; }
 #haasmon tr:hover { background: var(--hm-panel); }
 #haasmon tr:first-child th { color: var(--hm-yellow); text-transform: uppercase; letter-spacing: .1em; border-bottom-color: var(--hm-pink); }
-#haasmon a { color: var(--hm-cyan); text-decoration: underline; text-underline-offset: 3px; }
+#haasmon a { color: var(--hm-cyan); text-decoration: underline; }
 #haasmon a:hover { color: var(--hm-yellow); }
 
-/* lamps: shape and word as well as colour. The state is the class the node's scripts print. */
-#haasmon .greendot, #haasmon .reddot, #haasmon .yellodot {
+/* lamps: shape and word as well as colour */
+#haasmon .greendot, #haasmon .reddot, #haasmon .hm-lamp {
+	display: inline-block;
 	width: auto; height: auto;
 	min-width: 6.5em;
 	padding: 2px 8px;
@@ -232,14 +221,34 @@ select[multiple] { background-color: var(--hm-term); }
 	font: bold 12px/1.4 var(--hm-mono);
 	letter-spacing: .08em;
 	text-shadow: 0 0 8px;
+	white-space: pre;
 }
 #haasmon .greendot { color: var(--hm-up); }
 #haasmon .reddot { color: var(--hm-down); border-style: dashed; }
-#haasmon .yellodot { color: var(--hm-warn); }
-#haasmon .greendot::before { content: "\25CF  UP"; white-space: pre; }
-#haasmon .reddot::before { content: "\2715  DOWN"; white-space: pre; }
-#haasmon .yellodot::before { content: "\25B2  WARN"; white-space: pre; }
+#haasmon .greendot::before { content: "\25CF  UP"; }
+#haasmon .reddot::before { content: "\2715  DOWN"; }
 #haasmon [onclick] { cursor: pointer; }
+
+/* what synth.js adds */
+#haasmon .hm-lamp { color: var(--hm-up); margin-right: 8px; }
+#haasmon .hm-lamp::before { content: "\25CF  "; }
+#haasmon .hm-fair { color: var(--hm-yellow); border-style: double; border-width: 3px; padding: 0 6px; }
+#haasmon .hm-poor { color: var(--hm-warn); border-style: dotted; border-width: 2px; padding: 1px 7px; }
+#haasmon .hm-none { color: var(--hm-dim); text-shadow: none; }
+#haasmon .hm-fair::before { content: "\25C6  UP"; }
+#haasmon .hm-poor::before { content: "\25B2  UP"; }
+#haasmon .hm-lamp.hm-fair::before { content: "\25C6  "; }
+#haasmon .hm-lamp.hm-poor::before { content: "\25B2  "; }
+#haasmon .hm-lamp.hm-none::before { content: "\25CB  "; }
+.hm-moved { font-size: 0; }
+.hm-hist { display: block; margin-top: 5px; font: 10px/1.1 var(--hm-mono); color: var(--hm-dim); white-space: nowrap; }
+.hm-was { margin-left: 8px; font: bold 12px/1.4 var(--hm-mono); color: var(--hm-yellow); white-space: nowrap; }
+.hm-was::before { content: "\25C0  "; }
+#haasmon .hm-row { background: var(--hm-panel); box-shadow: inset 4px 0 var(--hm-yellow); }
+.hm-sum, .hm-note { display: block; padding: 10px 14px; border: 1px solid var(--hm-line); border-top: 0; background: var(--hm-term); }
+.hm-sum { font: bold 15px/1.5 var(--hm-mono); color: var(--hm-yellow); }
+.hm-sum:empty { display: none; }
+.hm-note { font: 12px/1.5 var(--hm-mono); color: var(--hm-dim); }
 
 #haasmon input { font: 13px/1.4 var(--hm-mono); border-radius: 2px; }
 #haasmon input[type="text"] { height: 32px; max-width: 100%; color: var(--hm-ink); border: 1px solid var(--hm-line); }
@@ -258,7 +267,20 @@ select[multiple] { background-color: var(--hm-term); }
 	#haasmon h2::before { width: 100px; height: 50px; right: 4%; }
 	#haasmon th { padding: 7px 6px; }
 	#haasmon tr:first-child th { letter-spacing: 0; }
-	#haasmon .greendot, #haasmon .reddot, #haasmon .yellodot { min-width: 0; padding: 4px 6px; }
+	#haasmon .greendot, #haasmon .reddot { min-width: 0; padding: 4px 6px; }
+	/* node table as cards */
+	#haasmon #nodes table, #haasmon #nodes tbody { display: block; }
+	#haasmon #nodes tr { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--hm-line); }
+	#haasmon #nodes tr:first-child { display: none; }
+	#haasmon #nodes th { border: 0; }
+	#haasmon #nodes th:first-child { grid-column: 1 / 3; font-weight: bold; }
+	#haasmon #nodes th:nth-child(n+2)::before { display: block; font: 11px/1.6 var(--hm-mono); color: var(--hm-dim); }
+	#haasmon #nodes th:nth-child(2)::before { content: "MESH"; }
+	#haasmon #nodes th:nth-child(3)::before { content: "PING"; }
+	#haasmon #nodes th:nth-child(4)::before { content: "LINK QUALITY"; }
+	#haasmon #nodes th:nth-child(5)::before { content: "WI-FI CLIENTS"; }
+	#haasmon .hm-lamp { margin-right: 4px; }
+	.hm-hist { font-size: 8px; }
 	#haasmon input[type="button"] { min-height: 38px; }
 	#haasmon form input { width: 100%; margin: 4px 0; }
 	#haasmon form br { display: none; }
@@ -267,12 +289,26 @@ select[multiple] { background-color: var(--hm-term); }
 @media (prefers-reduced-motion: no-preference) {
 	@keyframes hm-lamp { 50% { box-shadow: 0 0 10px var(--hm-down-dim); } }
 	#haasmon .reddot { animation: hm-lamp 2.4s ease-in-out infinite; }
+	@keyframes hm-flash { 30% { background: var(--hm-grid); box-shadow: 0 0 14px var(--hm-yellow); } }
+	#haasmon .hm-changed .greendot, #haasmon .hm-changed .reddot, #haasmon .hm-changed .hm-lamp { animation: hm-flash 1.2s ease-out 1; }
 }
 </style></head><body><div id="sample">SAMPLE DATA - preview only</div>
 <header><a class="brand" href="#">SampleNode</a><a href="#">Status</a><a href="#">System</a><a href="#">Network</a><a href="#">HaasMesh</a></header><div id="maincontent" class="container">
 <script>/* stands in for the node: answers every command from this list */
-var SAMPLE=[["nodeshtml","\u003ctable>\u003ctr> \u003cth>Node IP\u003c/th> \u003cth>Mesh\u003c/th> \u003cth>Ping\u003c/th> \u003c/tr>\u003ctr>\u003cth>192.168.2.1\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(1)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(1)\">\u003c/span>\u003c/th>\u003c/tr>\u003ctr>\u003cth>\u003ca href=\"#\">192.168.2.2\u003c/a>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(2)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(2)\">\u003c/span>\u003c/th>\u003c/tr>\u003ctr>\u003cth>\u003ca href=\"#\">192.168.2.3\u003c/a>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(3)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(3)\">\u003c/span>\u003c/th>\u003c/tr>\u003ctr>\u003cth>\u003ca href=\"#\">192.168.2.4\u003c/a>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(4)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(4)\">\u003c/span>\u003c/th>\u003c/tr>\u003ctr>\u003cth>\u003ca href=\"#\">192.168.2.5\u003c/a>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(5)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(5)\">\u003c/span>\u003c/th>\u003c/tr>\u003ctr>\u003cth>\u003ca href=\"#\">192.168.2.6\u003c/a>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(6)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(6)\">\u003c/span>\u003c/th>\u003c/tr>\u003ctr>\u003cth>\u003ca href=\"#\">192.168.2.7\u003c/a>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(7)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(7)\">\u003c/span>\u003c/th>\u003c/tr>\u003ctr>\u003cth>\u003ca href=\"#\">192.168.2.8\u003c/a>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(8)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(8)\">\u003c/span>\u003c/th>\u003c/tr>\u003ctr>\u003cth>\u003ca href=\"#\">192.168.2.9\u003c/a>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(9)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(9)\">\u003c/span>\u003c/th>\u003c/tr>\u003ctr>\u003cth>\u003ca href=\"#\">192.168.2.10\u003c/a>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(10)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(10)\">\u003c/span>\u003c/th>\u003c/tr>\u003ctr>\u003cth>\u003ca href=\"#\">192.168.2.11\u003c/a>\u003c/th>\u003cth>\u003cspan class=reddot onclick=\"removeNode(11)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=reddot onclick=\"removeNode(11)\">\u003c/span>\u003c/th>\u003c/tr>\u003ctr>\u003cth>\u003ca href=\"#\">192.168.2.12\u003c/a>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(12)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(12)\">\u003c/span>\u003c/th>\u003c/tr>\u003ctr>\u003cth>\u003ca href=\"#\">192.168.2.13\u003c/a>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(13)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(13)\">\u003c/span>\u003c/th>\u003c/tr>\u003ctr>\u003cth>\u003ca href=\"#\">192.168.2.14\u003c/a>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(14)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=reddot onclick=\"removeNode(14)\">\u003c/span>\u003c/th>\u003c/tr>\u003ctr>\u003cth>\u003ca href=\"#\">192.168.2.15\u003c/a>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(15)\">\u003c/span>\u003c/th>\u003cth>\u003cspan class=greendot onclick=\"flashNode(15)\">\u003c/span>\u003c/th>\u003c/tr>\u003c/table>Status as of Thu Jan  1 12:00:00 UTC 2026, script code version 1.01, firmware built on 202601010000\u003cbr>Click on a red mesh or ping dot to remove the node from the list.\u003cbr>Click on a green mesh or ping dot to flash the LED on that node.\u003cbr>\u003ca href=\"#\">Failed pings history: 3 failed pings\u003c/a>"],["internethtml","\u003ctable>\u003ctr> \u003cth>Location\u003c/th> \u003cth>Google\u003c/th> \u003cth>OpenWRT\u003c/th> \u003c/tr>\u003ctr>\u003cth>Pings\u003c/th>\u003cth>\u003cspan class=\"greendot\">\u003c/span> &nbsp 11.8 ms\u003c/th>\u003cth>\u003cspan class=\"greendot\">\u003c/span> &nbsp 34.2 ms\u003c/th>\u003c/tr>\u003c/table>"],["getapssid","SampleWifi"],["getmeshname","SampleMesh"],["makebatmap","\u003ch4>\u003ca href=\"#\">Click to view map\u003c/a>\u003c/h4>"],["traceall","192.168.2.2 (kitchen)  1 hop\n192.168.2.3 (study)  1 hop\n192.168.2.4 (hall)  1 hop\n192.168.2.5 (attic)  1 hop\n192.168.2.6 (cellar)  1 hop\n192.168.2.7 (den)  1 hop\n192.168.2.8 (porch)  1 hop\n192.168.2.9 (barn)  1 hop\n192.168.2.10 (loft)  1 hop\n192.168.2.11 (shed)  1 hop\n192.168.2.12 (garage)  1 hop\n192.168.2.13 (garden)  1 hop\n192.168.2.14 (studio)  1 hop\n192.168.2.15 (gate)  1 hop"],["","Sample output. On a node this is what the command printed."]];
-function XHR(){} XHR.prototype.post=function(u,d,cb){var a=SAMPLE.find(function(s){return d.cmd.indexOf(s[0])>-1})[1];setTimeout(function(){cb({response:a})},0)};
+var SAMPLE=[["getapssid","SampleWifi"],["getmeshname","SampleMesh"],["makebatmap","\u003ch4>\u003ca href=\"#\">Click to view map\u003c/a>\u003c/h4>"],["traceall","192.168.2.2 (kitchen)  1 hop\n192.168.2.3 (study)  1 hop\n192.168.2.4 (hall)  1 hop\n192.168.2.5 (attic)  1 hop\n192.168.2.6 (cellar)  1 hop\n192.168.2.7 (den)  1 hop\n192.168.2.8 (porch)  1 hop\n192.168.2.9 (barn)  1 hop\n192.168.2.10 (loft)  1 hop\n192.168.2.11 (shed)  1 hop\n192.168.2.12 (garage)  1 hop\n192.168.2.13 (garden)  1 hop\n192.168.2.14 (studio)  1 hop\n192.168.2.15 (gate)  1 hop"],["","Sample output. On a node this is what the command printed."]];
+var nodesAt=function (i) {
+  var none = 'no data', out = '<table><tr> <th>Node IP</th> <th>Mesh</th> <th>Ping</th> <th>Link quality</th> <th>Wi-Fi clients</th> </tr>';
+  for (var n = 1; n <= 15; n++) {
+    var far = n === 9 || n === 11 || n === 12, wob = (i * 7 + n * 5) % 6, up = !(n === 11 && i % 9 > 6), ping = up && !(n === 14 && i % 11 === 5);
+    var ms = n === 1 ? 0.1 : far ? 14 + wob * 3 : 0.6 + wob * 0.4; if (n === 12) ms = i % 12 > 8 ? 88 + wob : 31 + wob; if (n === 6 && i === 19) ms = 13.4;
+    var lamp = function (on, t) { return on ? '<span class=greendot' + t + ' onclick="flashNode(' + n + ')"></span>' : '<span class=reddot onclick="removeNode(' + n + ')"></span>'; };
+    var tq = n === 1 ? 'this node' : !up ? none : n === 12 ? (104 + wob) + ' of 255, via 192.168.2.9' : far ? (168 + wob * 4) + ' of 255, direct' : (250 + wob % 6) + ' of 255, direct';
+    var cl = n === 1 || n === 15 || !ping ? none : (n === 13 ? 0 : (n * 3) % 7) + ' on 2.4 GHz, ' + (n === 4 ? 17 : n === 13 ? 0 : (n * 5) % 9) + ' on 5 GHz';
+    out += '<tr><th>' + (n === 1 ? '192.168.2.1' : '<a href="#">192.168.2.' + n + '</a>') + '</th><th>' + lamp(up, '') + '</th><th>' + lamp(ping, ' data-ms="' + ms.toFixed(3) + '"') + '</th><th>' + tq + '</th><th>' + cl + '</th></tr>';
+  }
+  return out + '</table>Status as of (sample), script code version 1.01, firmware built on 202601010000<br>Click on a red mesh or ping dot to remove the node from the list.<br>Click on a green mesh or ping dot to flash the LED on that node.<br><a href="#">Failed pings history: 3 failed pings</a>';
+},inetAt=function (i) { var w = (i * 5) % 7; return '<table><tr> <th>Location</th> <th>Google</th> <th>OpenWRT</th> </tr><tr><th>Pings</th><th><span class="greendot"></span> &nbsp ' + (11.8 + w) + ' ms</th><th><span class="greendot"></span> &nbsp ' + (i % 8 > 5 ? 170 : 92.5 + w) + ' ms</th></tr></table>'; },N=0,I=0;
+function XHR(){} XHR.prototype.post=function(u,d,cb){var a=d.cmd.indexOf('nodeshtml')>-1?nodesAt(N++):d.cmd.indexOf('internethtml')>-1?inetAt(I++):SAMPLE.find(function(s){return d.cmd.indexOf(s[0])>-1})[1];setTimeout(function(){cb({response:a})},0)};
 </script>
 
 <div id="haasmon">
@@ -527,4 +563,135 @@ tr:nth-child(even) {
 }
 </style>
 
-</div></body></html>
+</div>
+<script>
+// Monitor page: graded status lamps with change marks, a short history and a summary.
+// Everything is worked out from the tables the page itself loads: nothing is requested, invented or stored.
+(function () {
+	'use strict';
+	// Steps, also stated in README.md ("Look"). Pings in ms and client counts: [good below, fair below];
+	// link quality (batman TQ, 0-255): [good from, fair from].
+	const LIMITS = {
+		nodes: [10, 50],
+		internet: [50, 150],
+		tq: [200, 120],
+		clients: [15, 30]
+	};
+	const KEEP = 30;                          // refreshes remembered per lamp, in this page only
+	const NODE = /^192\.168\.2\.([1-9]|1[0-9])$/, NUM = /^\d{1,5}(\.\d{1,6})?$/;
+	const TQ = /^(\d{1,3}) of 255, (direct|via (another node|[\d.]+))$/;
+	const CLIENTS = /^(\d{1,3}) on (?:2\.4|5) GHz(?:, (\d{1,3}) on 5 GHz)?$/;
+	const root = document.getElementById('haasmon');
+	if (!root) return;
+	const seen = { nodes: new Map(), internet: new Map() };
+
+	const add = (cls, text) => {
+		const e = document.createElement('span');
+		e.className = 'hm-x ' + cls;
+		e.textContent = text;
+		return e;
+	};
+	const num = s => NUM.test(s) ? Number(s) : null;
+	const fmt = ms => (ms < 9.95 ? ms.toFixed(1) : Math.round(ms)) + ' ms';
+	const step = (v, lim) => v < lim[0] ? 'good' : v < lim[1] ? 'fair' : 'poor';
+	const height = n => String.fromCharCode(0x2581 + Math.max(0, Math.min(6, Math.floor(n))));
+
+	// change mark and history. now: state (compared), was (its words), bar (one character)
+	function mark(id, key, cell, live, now) {
+		const past = seen[id].get(key) || [], last = past[past.length - 1];
+		live.set(key, past.concat(now).slice(-KEEP));
+		// "up" without a time is the same as up at any speed
+		const same = (a, b) => a === b || (a === 'up' && b.startsWith('up')) || (b === 'up' && a.startsWith('up'));
+		if (last && !same(last.state, now.state)) {
+			cell.classList.add('hm-changed');
+			cell.parentNode.classList.add('hm-row');
+			cell.appendChild(add('hm-was', 'was ' + last.was));
+		}
+		cell.appendChild(add('hm-hist', live.get(key).map(s => s.bar).join('')));
+	}
+
+	// the up/down lamps the scripts print
+	function lamp(id, key, cell, live) {
+		const el = cell && cell.querySelector('.greendot, .reddot');
+		if (!el) return null;
+		const lim = LIMITS[id], up = el.classList.contains('greendot');
+		// a node's time is in data-ms; an internet time is the text "12.3 ms" behind the lamp
+		const ms = num(id === 'nodes' ? el.dataset.ms || '' : cell.textContent.trim().replace(/\s*ms$/, ''));
+		const now = !up ? { state: 'down', was: 'DOWN', bar: '\u00d7' } : ms === null ? { state: 'up', was: 'UP', bar: '\u2582' } :
+			{ state: 'up' + step(ms, lim), was: fmt(ms), bar: height(ms < lim[1] ? ms / lim[1] * 5 : ms < lim[1] * 2 ? 5 : 6) };
+		if (up && ms !== null) {
+			el.classList.add('hm-' + step(ms, lim));
+			el.appendChild(add('hm-ms', ' ' + fmt(ms)));
+			if (id === 'internet') cell.classList.add('hm-moved');   // it is in the lamp now
+		}
+		// internethtml.sh: red means "not both of the 2 pings answered"; a time means one did
+		else if (!up && id === 'internet' && ms !== null) el.appendChild(add('hm-ms', ' 1 of 2 lost'));
+		mark(id, key, cell, live, now);
+		return { up: up, ms: up ? ms : null };
+	}
+
+	// link quality and clients are text: a lamp with a word goes in front
+	function grade(kind, key, cell, live) {
+		if (!cell || cell.textContent.trim() === 'this node') return;
+		const text = cell.textContent.trim(), m = (kind === 'tq' ? TQ : CLIENTS).exec(text), lim = LIMITS[kind];
+		let v = m ? Number(m[1]) + (kind === 'tq' ? 0 : Number(m[2] || 0)) : null;
+		if (kind === 'tq' && v > 255) v = null;
+		let cls = 'none', says = 'NO DATA', bar = '\u00b7';
+		if (v !== null && kind === 'tq') {
+			cls = v >= lim[0] ? 'good' : v >= lim[1] ? 'fair' : 'poor';
+			says = cls.toUpperCase();
+			bar = height(v / 255 * 6);
+		} else if (v !== null) {
+			cls = v ? step(v, lim) : 'none';
+			says = v ? { good: 'OK', fair: 'BUSY', poor: 'CROWDED' }[cls] : 'NONE';
+			bar = height(v / lim[1] * 6);
+		}
+		if (text === 'no data') cell.classList.add('hm-moved');
+		cell.insertBefore(add('hm-lamp hm-' + cls, says), cell.firstChild);
+		mark('nodes', key, cell, live, { state: says, was: v === null ? 'no data' : String(v), bar: bar });
+	}
+
+	const sum = add('hm-sum', '');
+	function table(id) {
+		const t = document.querySelector('#' + id + ' table');
+		if (!t || t.classList.contains('hm-done')) return;
+		t.classList.add('hm-done');
+		const live = new Map();                 // forgotten nodes drop out
+		let total = 0, good = 0, worst = null, where = '';
+		for (const row of t.rows) {
+			const name = row.cells[0] ? row.cells[0].textContent.trim() : '';
+			if (row === t.rows[0] || (id === 'nodes' ? !NODE.test(name) : name !== 'Pings')) continue;
+			const got = [1, 2].map(i => lamp(id, name + '/' + i, row.cells[i], live));
+			if (id !== 'nodes') continue;
+			grade('tq', name + '/tq', row.cells[3], live);
+			grade('clients', name + '/clients', row.cells[4], live);
+			total++;
+			if (got.every(s => s && s.up)) good++;
+			const ms = got[1] ? got[1].ms : null;
+			if (ms !== null && (worst === null || ms > worst)) { worst = ms; where = name; }
+		}
+		seen[id] = live;
+		if (total)
+			sum.textContent = good + ' of ' + total + ' nodes up | worst ping ' +
+				(worst === null ? 'not known' : fmt(worst) + ' (' + where + ')') +
+				' | last refresh ' + new Date().toTimeString().slice(0, 8);
+	}
+
+	for (const id of ['nodes', 'internet']) {
+		const box = document.getElementById(id);
+		if (!box) continue;
+		const run = () => { try { table(id); } catch (e) { /* the page's own table stays as it is */ } };
+		new MutationObserver(run).observe(box, { childList: true });
+		run();
+	}
+	const nodes = document.getElementById('nodes'), l = LIMITS;
+	if (!nodes) return;
+	nodes.parentNode.insertBefore(sum, document.getElementById('internet'));
+	nodes.after(add('hm-note', 'Good / fair / poor: node ping under ' + l.nodes.join(' / ') + ' ms / more; internet under ' + l.internet.join(' / ') +
+		' ms / more; link quality from ' + l.tq.join(' / ') + ' / less. Bars: last ' + KEEP +
+		' refreshes, taller = slower ping, better link, more clients; \u00d7 = down, \u00b7 = no data. Kept in this page only, cleared on reload.'));
+})();
+</script>
+<script>/* preview only: 19 sample refreshes at once, so the history has something to show; the page then goes on every 30 s */
+for (var k = 0; k < 19; k++) myNodes();
+</script></body></html>

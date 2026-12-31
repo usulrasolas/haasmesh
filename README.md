@@ -177,6 +177,20 @@ A freshly flashed node (other than the R4S, which is the hub from its first boot
 
 Look (on by default). `theme/` puts one stylesheet on top of LuCI's own Bootstrap theme, plus a login banner and prompt for interactive ssh sessions; commands sent over ssh are not affected.
 It adds no packages, loads nothing from the internet and changes no behaviour.
+
+With it on, the monitor page's lamps are graded in steps:
+
+| Lamp | Good | Fair | Poor |
+|---|---|---|---|
+| nodes | under 10 ms | under 50 ms | from there on |
+| internet | under 50 ms | under 150 ms | from there on |
+| link quality | 200 or more | 120 or more | below |
+| Wi-Fi clients | under 15 | under 30 | from there on |
+
+A lamp that changed since the last refresh flashes once and says what it was; small bars show the last 30 refreshes (kept in the open page only, gone on reload).
+A node's time is that of the first of the two pings the table script always made. Link quality is batman-adv's own figure (0 to 255) for the route
+from the node you are looking at, and the clients are what each node publishes every minute for the map; both columns are there with the plain look too, as text.
+"No data" means a node reported nothing usable. The steps are starting points, set at the top of `theme/synth.js`.
 <pre>
 HAASMESH_THEME=0 haasmesh/script/setupnodebuild.sh rt3200   # build an image with the plain look instead
 sh /root/script/theme.sh off                                # on a running node: plain look now, kept by script updates ("on" brings it back)

@@ -80,7 +80,7 @@ What is wrong with the old map:
 | Cable and radio links told apart, quality shown | Radio links are the ones worth watching: the outbuildings and the fallback mesh. |
 | Clients as a count per unit and band | Names on request, not on the map. |
 | History over days | Link quality, node up and down, internet up and down. |
-| Health per node | Firmware version, last backup, clock, uptime. |
+| Health per node | Firmware version, last backup, clock, uptime, load average (shown against the unit's core count), free memory. |
 | Tests and actions as named buttons | Speed test, path trace, updates, Wi-Fi change: a fixed list (group 4), results kept with their time. |
 | Nodes only report | The old page and map code are removed from the nodes. |
 

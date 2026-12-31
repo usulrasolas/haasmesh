@@ -146,7 +146,7 @@ async function lights(browser, css) {
   const anims = () => p.evaluate(() => document.getAnimations().filter(a => a.animationName).map(a => { const t = a.effect.getTiming(), props = new Set(a.effect.getKeyframes().flatMap(k => Object.keys(k))); ['offset', 'easing', 'composite', 'computedOffset'].forEach(k => props.delete(k)); return { n: a.animationName, loop: t.iterations === Infinity, d: t.duration, p: [...props].join() }; }));
   let all = await anims();
   check('full: loops take 1.5 s or more, and everything animates transform or opacity only', all.some(x => x.loop) && all.every(x => (!x.loop || x.d >= 1500) && /^(transform|opacity)$/.test(x.p)), all.filter(x => (x.loop && x.d < 1500) || !/^(transform|opacity)$/.test(x.p)));
-  check('full: the sweep runs once when a table lands', await p.evaluate(() => { const t = document.querySelector('#nodes table'); return document.getAnimations().some(a => a.animationName === 'hm-sweep' && a.effect.target === t && a.effect.getTiming().iterations === 1); }));
+  check('nothing sweeps across the table when a refresh lands', await p.evaluate(() => !document.getAnimations().some(a => /sweep/.test(a.animationName || ''))));
   const mode = () => p.evaluate(() => [...document.querySelectorAll('.hm-fx button')].map(b => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join(' '));
   const click = async t => { await p.click(`.hm-fx button:text-is("${t}")`); await p.waitForTimeout(50); };
   is('the switch starts at full', await mode(), 'full* calm off');

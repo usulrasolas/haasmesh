@@ -195,8 +195,8 @@ With it on, the monitor page's lamps are graded in steps:
 A lamp that changed since the last refresh flashes once and says what it was; small bars show the last 30 refreshes (kept in the open page only, gone on reload).
 
 The light show follows the same values: light bars for link quality and clients per band, a lamp pulse that gets slower and heavier with the ping time,
-a meter for the internet pings, a banner whose horizon goes out line by line as nodes drop and turns to alarm colours, and a sweep when new data lands.
-The "Effects" switch on the page sets it to full, calm (nothing loops, flashes or sweeps) or off (lamps and text only); the browser remembers it.
+a meter for the internet pings, a banner whose horizon goes out line by line as nodes drop and turns to alarm colours.
+The "Effects" switch on the page sets it to full, calm (nothing loops or flashes) or off (lamps and text only); the browser remembers it.
 A device set to reduced motion never gets more than calm. [docs/theme-preview/demo.html](docs/theme-preview/demo.html) plays it all with simulated data.
 
 A node's time is that of the first of the two pings the table script always made. Link quality is batman-adv's own figure (0 to 255) for the route

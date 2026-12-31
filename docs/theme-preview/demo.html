@@ -209,8 +209,6 @@ input[type="checkbox"], input[type="radio"] { --bd-color: var(--h-violet); --fg-
 .hm-sky i { position: relative; height: 2px; background: var(--h-grid); }
 .hm-off :is(.hm-bar, .hm-band, .hm-vu, .hm-sky) { display: none; }
 .hm-off * { text-shadow: none !important; }
-.hm-done { position: relative; clip-path: inset(0); }
-.hm-full .hm-done::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 22%; background: linear-gradient(90deg, transparent, var(--h-cyan), transparent); opacity: .3; transform: translateX(-100%); pointer-events: none; }
 .hm-full :is(.greendot, .reddot)::after { content: ""; position: absolute; inset: -2px; border-radius: 3px; box-shadow: 0 0 14px 1px; opacity: 0; pointer-events: none; }
 @media (max-width: 600px) {
 	#haasmon h2 { padding: 18px 125px 58px 12px; font-size: 20px; letter-spacing: .06em; }
@@ -244,11 +242,9 @@ input[type="checkbox"], input[type="radio"] { --bd-color: var(--h-violet); --fg-
 	@keyframes hm-lamp { 50% { opacity: var(--h-a, .3); } }
 	@keyframes hm-flash { 40% { opacity: .25; } }
 	@keyframes hm-in { from { opacity: 0; } to { opacity: 1; } }
-	@keyframes hm-sweep { to { transform: translateX(560%); } }
 	.hm-full .greendot::after { animation: hm-lamp var(--h-t, 4s) ease-in-out infinite; }
 	.hm-full .reddot::after { --h-a: .8; animation: hm-lamp 3s steps(3) infinite; }
 	.hm-full .hm-changed :is(.greendot, .reddot, .hm-lamp) { animation: hm-flash 1.2s ease-out 1; }
-	.hm-full .hm-done::after { animation: hm-sweep 1.4s ease-in 1; }
 	.hm-in::before, .hm-vu .hm-in { animation: hm-in .5s calc(var(--h-i, 0) * 50ms) backwards; }
 	.hm-out::before { animation: hm-in .5s calc(var(--h-i, 0) * 50ms) reverse backwards; }
 	.hm-state::after { transition: opacity 1.2s; }

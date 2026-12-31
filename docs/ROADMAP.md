@@ -84,6 +84,32 @@ What is wrong with the old map:
 | Tests and actions as named buttons | Speed test, path trace, updates, Wi-Fi change: a fixed list (group 4), results kept with their time. |
 | Nodes only report | The old page and map code are removed from the nodes. |
 
+## Assist session (an AI helper, on demand only)
+
+Requested 31 December 2026: let an AI assistant on the owner's PC help diagnose the network, but only when asked for, for a limited
+time, and never as a service that is always listening.
+
+| Rule | How |
+|---|---|
+| Nothing listens when no session is open | No new daemon and no new port. The session rides on SSH to the R4S, which is already there. |
+| Opened by the owner, per session | A button on the new monitor page (or one command on the R4S) creates a one-session key and shows it once. |
+| Time limit | Default 30 minutes. The R4S removes the key at the deadline and at reboot; the wrapper also refuses after the deadline. |
+| Fixed list of questions, read-only by default | The key can only run one wrapper script (SSH forced command). It accepts named diagnostics, never free command text. |
+| Changes need a second, separate yes | Actions (block a device, restart a radio) are a second tier, each confirmed by the owner on the page. |
+| Everything is recorded | Each request and its answer go to the central log (group 1). |
+| Reach | LAN only, or over WireGuard (group 2). Never from the internet side. |
+
+Read-only diagnostics to start with: who is connected (per unit, per band, with signal), DHCP leases, devices never seen before,
+mesh links and quality, open connections and top talkers on the gateway, firewall drops, recent logins and failed logins, logs.
+
+The MCP server itself runs on the owner's PC next to the assistant and talks SSH to the R4S; the routers carry only the wrapper script.
+Names that devices choose for themselves (host names, network names) are passed as data and escaped, as on the map: they must never
+be able to instruct the assistant.
+
+Looked at and not used: `morninglight-el/openwrt-mcp-server` (read 31 December 2026). It is an always-running service on the router
+with one fixed token over unencrypted HTTP, it needs an MQTT broker, two of its five commands restart the network, and it would add
+a compiled program to every image. That is the opposite of on-demand and time-limited.
+
 Default, open to change: a page in the R4S's own web interface behind its login, reachable from outside only over WireGuard.
 
 Gate: the old page is gone from every node. The feature set is then locked.

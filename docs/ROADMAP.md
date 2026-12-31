@@ -129,6 +129,11 @@ wrong and every unit should be watched at once.
 
 #### Second trigger: from the owner's PC, without the R4S
 
+**Reviewed as an attacker would: [red-team analysis](superpowers/specs/2026-12-31-lockdown-red-team.md).** It found five gaps in
+the text below and lists ten changes (R1 to R10). Where the two differ, the analysis wins. The main ones: lockdown must also switch
+off password login on the nodes; restricting and granting must be separate messages; the PC must connect to a node, not to the
+rack switch; and the fixed command lists of group 4 become a prerequisite, built first.
+
 Required by the owner, 31 December 2026: it must work when the R4S is compromised or unreachable. That changes the trust model, so
 it is stated as a proof obligation rather than a feature list.
 

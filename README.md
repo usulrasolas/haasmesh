@@ -181,6 +181,8 @@ A freshly flashed node (other than the R4S, which is the hub from its first boot
 Look (on by default). `theme/` puts one stylesheet on top of LuCI's own Bootstrap theme, plus a login banner and prompt for interactive ssh sessions; commands sent over ssh are not affected.
 It adds no packages, loads nothing from the internet and changes no behaviour.
 
+The theme files stay under 40 KB together; 8 KB of that are kept free for menu icons.
+
 With it on, the monitor page's lamps are graded in steps:
 
 | Lamp | Good | Fair | Poor |
@@ -191,6 +193,12 @@ With it on, the monitor page's lamps are graded in steps:
 | Wi-Fi clients | under 15 | under 30 | from there on |
 
 A lamp that changed since the last refresh flashes once and says what it was; small bars show the last 30 refreshes (kept in the open page only, gone on reload).
+
+The light show follows the same values: light bars for link quality and clients per band, a lamp pulse that gets slower and heavier with the ping time,
+a meter for the internet pings, a banner whose horizon goes out line by line as nodes drop and turns to alarm colours, and a sweep when new data lands.
+The "Effects" switch on the page sets it to full, calm (nothing loops, flashes or sweeps) or off (lamps and text only); the browser remembers it.
+A device set to reduced motion never gets more than calm. [docs/theme-preview/demo.html](docs/theme-preview/demo.html) plays it all with simulated data.
+
 A node's time is that of the first of the two pings the table script always made. Link quality is batman-adv's own figure (0 to 255) for the route
 from the node you are looking at, and the clients are what each node publishes every minute for the map; both columns are there with the plain look too, as text.
 "No data" means a node reported nothing usable. The steps are starting points, set at the top of `theme/synth.js`.

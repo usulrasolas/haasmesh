@@ -8,7 +8,7 @@ check  "script/theme.sh exists" test -s "$REPO/script/theme.sh"
 # ---- offline, small, no new packages
 refute "no theme file loads anything from elsewhere (URL, @import, web font)" grep -rniE "https?:|@import|@font-face|src=[\"']?//|url\([\"']?(//|[^\"'d])" "$T"
 size=$(cat "$T"/* "$REPO/script/theme.sh" "$REPO/device/common/etc/uci-defaults/85-haasmesh-theme" 2>/dev/null | wc -c)
-check  "all theme files together are under 24 KB (now $size bytes)" test "$size" -gt 0 -a "$size" -lt 24576
+check  "all theme files together are under 32 KB, which leaves 8 of the 40 KB limit for menu icons (now $size bytes)" test "$size" -gt 0 -a "$size" -le 32768
 check  "theme/ holds text files only" test "$(find "$T" -type f ! -name '*.css' ! -name '*.js' ! -name '*.ut' ! -name '*.sh' | wc -l)" -eq 0
 refute "no managed diffconfig selects an extra LuCI theme" sh -c "cd '$REPO/etc/config' && cat diffconfig_common diffconfig_r4s diffconfig_rt3200 diffconfig_luma diffconfig_ea8300 diffconfig_ew72 | grep -q luci-theme"
 refute "the theme installs no package" grep -rqE "pkg_|apk |opkg " "$T" "$REPO/script/theme.sh"
@@ -22,7 +22,9 @@ check  "the upstream attribution is still there" grep -q 'by DrAndyHaas. <a href
 
 check  "the page's own script is byte for byte the one from before the theme" test "$(sed -n '/^<script>/,/^<\/script>/p' "$M" | sha256sum | cut -d' ' -f1)" = 7f42d61308250321154563756dd84db2b9abc9ad23b5b6171846a0c993c787ec
 JS="$T/synth.js"
-refute "the theme script writes no HTML, sends nothing and runs no timer" grep -qE "innerHTML|outerHTML|insertAdjacentHTML|document\.write|setAttribute|\.on[a-z]+ *=|XHR|XMLHttpRequest|fetch|sendBeacon|WebSocket|setInterval|setTimeout|requestAnimationFrame|localStorage|sessionStorage|cookie|Math\.random" "$JS"
+refute "the theme script writes no HTML, sends nothing and runs no timer" grep -qE "innerHTML|outerHTML|insertAdjacentHTML|document\.write|setAttribute|\.on[a-z]+ *=|XHR|XMLHttpRequest|fetch|sendBeacon|WebSocket|setInterval|setTimeout|requestAnimationFrame|sessionStorage|cookie|Math\.random" "$JS"
+check  "the one thing it stores is the position of the effects switch" test "$(grep -oE "localStorage[^;]*" "$JS" | grep -vcE "^localStorage\.(getItem\(FX\)|setItem\(FX, [a-z]+\))")" -eq 0
+check  "the README states the limit" grep -q "40 KB" "$REPO/README.md"
 check  "only the theme's page header loads it" sh -c "grep -q 'synth.js' '$T/header.ut' && ! grep -q 'synth' '$M'"
 check "the README states the link quality and client steps the script uses" sh -c "set -- \$(sed -n 's/.*\(tq\|clients\): \[\([0-9]*\), \([0-9]*\)\].*/\2 \3/p' '$JS'); test \$# -eq 4 && grep -qF \"| link quality | \$1 or more | \$2 or more |\" '$REPO/README.md' && grep -qF \"| Wi-Fi clients | under \$3 | under \$4 |\" '$REPO/README.md'"
 for l in nodes internet; do
@@ -105,7 +107,7 @@ check  "the node that made the table has no link to itself" test "$(cells 192.16
 check  "apart from the times the lamps are what they always were" sh -c "sed 's/ data-ms=\"[0-9.]*\"//' '$TMP/table' | grep -c 'class=greendot onclick=\"flashNode([0-9]*)\"></span>' | grep -qx 6"
 
 # ---- readability: WCAG contrast computed from the custom properties
-hex() { sed -n "s/^[[:space:]]*--hm-$1:[[:space:]]*\(#[0-9a-fA-F]\{6\}\);.*/\1/p" "$CSS" 2>/dev/null | head -n 1; }
+hex() { sed -n "s/^[[:space:]]*--h-$1:[[:space:]]*\(#[0-9a-fA-F]\{6\}\);.*/\1/p" "$CSS" 2>/dev/null | head -n 1; }
 contrast() { awk -v a="$1" -v b="$2" '
   function h(c) { return index("0123456789abcdef", tolower(c)) - 1 }
   function p24(x,  y,i) { y=1; for (i=0;i<60;i++) y=(4*y+x*x/(y*y*y*y))/5; return x*x*y }   # x^2.4; BusyBox awk may lack exp()
@@ -113,12 +115,13 @@ contrast() { awk -v a="$1" -v b="$2" '
   function lum(s) { return 0.2126*ch(s,2)+0.7152*ch(s,4)+0.0722*ch(s,6) }
   BEGIN { if (length(a)!=7 || length(b)!=7) { print 0; exit }; x=lum(a); y=lum(b); if (x<y) { t=x; x=y; y=t }; printf "%.2f\n", (x+0.05)/(y+0.05) }'; }
 check  "the contrast formula is right (black on white is 21)" test "$(contrast '#000000' '#ffffff')" = 21.00
-for p in ink:bg dim:bg ink:grid dim:grid ink:panel dim:panel cyan:bg cyan:panel cyan-dim:bg pink:bg yellow:term dim:term pink:panel yellow:panel ink:term read:term cyan:term up:term down:term warn:term up:panel down:panel bg:cyan bg:cyan-dim bg:up bg:up-dim bg:down bg:down-dim bg:yellow; do
+for p in ink:bg dim:bg ink:grid dim:grid ink:panel dim:panel cyan:bg cyan:panel cyan-dim:bg pink:bg yellow:term dim:term pink:panel yellow:panel ink:term read:term cyan:term up:term down:term up:panel down:panel bg:cyan bg:cyan-dim bg:up bg:up-dim bg:down bg:down-dim bg:yellow bg:orange bg:pink bg:violet violet:bg violet:panel violet:raised violet:term orange:bg orange:panel orange:raised orange:term cyan:raised yellow:raised pink:raised ink:raised up:raised ink:haze dim:haze pink:haze cyan-dim:haze violet:haze orange:haze down:broken down:bg up:bg yellow:bg; do
   c=$(contrast "$(hex "${p%%:*}")" "$(hex "${p#*:}")")
-  check "text --hm-${p%%:*} on --hm-${p#*:}: contrast $c is at least 4.5" awk "BEGIN { exit !($c >= 4.5) }"
+  check "text --h-${p%%:*} on --h-${p#*:}: contrast $c is at least 4.5" awk "BEGIN { exit !($c >= 4.5) }"
 done
 check  "an up lamp also says UP"     sh -c "grep -E '\.greendot::before' '$CSS' | grep -q 'UP\"'"
 check  "a flash runs once and lasts at least a second (never more than 3 a second)" grep -qE 'animation: hm-flash [1-9][0-9.]*s [a-z-]+ 1;' "$CSS"
+refute "animations only move or fade (transform, opacity)" sh -c "sed -n '/@keyframes/p' '$CSS' | sed 's/@keyframes [a-z-]*//; s/(--[a-z-]*)//g; s/transform:/T/g; s/opacity:/O/g' | grep -q ':'"
 check  "a down lamp also says DOWN" sh -c "grep -E '\.reddot::before' '$CSS' | grep -q 'DOWN\"'"
 check  "every animation sits behind prefers-reduced-motion: no-preference" awk '/prefers-reduced-motion: no-preference/ {ok=1} /animation|@keyframes/ && !ok {bad=1} END {exit bad || !ok}' "$CSS"
 
@@ -213,7 +216,10 @@ else echo "SKIP - banner and prompt on a terminal (needs script from util-linux)
 # ---- the preview says what it is and shows the current stylesheet
 V="$REPO/docs/theme-preview"
 check  "the preview is marked as sample data" grep -q "SAMPLE DATA - preview only" "$V/index.html"
-refute "the real page is not" grep -rq "SAMPLE DATA" "$M" "$T"
+refute "the real page is not" grep -rqE "SAMPLE DATA|simulated" "$M" "$T"
+check  "the demo is marked as simulated" grep -q "DEMO - simulated data" "$V/demo.html"
+refute "the demo loads nothing from elsewhere" grep -qiE "@import|@font-face|<link|src=" "$V/demo.html"
+check  "the demo uses the current theme files" sh -c "! grep -vxFf '$V/demo.html' '$CSS' && ! grep -vxFf '$V/demo.html' '$T/synth.js'"
 refute "the preview loads nothing from elsewhere" grep -qiE "@import|@font-face|<link|src=" "$V/index.html"
 check  "the preview is built from the current files (node docs/theme-preview/make.js)" sh -c "test -s '$V/index.html' && ! grep -vxFf '$V/index.html' '$CSS' && ! grep -vxFf '$V/index.html' '$T/synth.js'"
 

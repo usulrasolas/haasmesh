@@ -1,10 +1,10 @@
-# The synthwave look of the web interface, the login banner and the prompt: put it in place, or take it away.
+# Puts the synthwave look (theme/) in place, or takes it away.
 # Usage: theme.sh [on|off]     (no argument: do what the switch says; on/off also sets the switch)
 # The switch is /etc/haasmesh/theme: "off" = plain look, no file = on. HAASMESH_THEME=0 at build time ships "off".
-# Runs on the first boot of every image (uci-defaults/85-haasmesh-theme) and after every script update (setupnode.sh).
+# Runs on first boot (uci-defaults/85-haasmesh-theme) and after a script update (setupnode.sh).
 R=$HAASMESH_ROOT                          # only for tests
 SW=$R/etc/haasmesh/theme
-SRC=/usr/share/haasmesh/theme             # an image holds the files here; after a script update it links to /root/haasmesh/theme
+SRC=/usr/share/haasmesh/theme             # after a script update a link to /root/haasmesh/theme
 WWW=$R/www/luci-static/haasmesh
 TPL=$R/usr/share/ucode/luci/template/themes/haasmesh
 RC=$R/etc/profile.d/00-haasmesh.sh

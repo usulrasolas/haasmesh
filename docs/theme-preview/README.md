@@ -2,11 +2,14 @@
 
 Everything here shows invented sample data. None of it is installed on a node.
 
+- **`demo.html`**: the light show, played as a 48 second story on a loop (simulated data; pause button and effects switch included).
+  Recordings of it are not kept in the repository (11 MB); `make.js` can record one again.
 - `index.html`: the real monitor page with a stand-in for the node. Open it in a browser.
 - `monitor-1600x1000.png`, `monitor-390x800.png`: pictures of it.
 - `lamps-changed.png`: change marks and degraded lamps, close up.
 - `terminal.png`, `terminal.txt`: the ssh login banner and prompt.
-- Rebuild all of it with `node docs/theme-preview/make.js` after changing `theme/` or `monitor_tab.htm`.
+- `luci-login.png`, `luci-firewall.png`: two of LuCI's own pages, taken from the real LuCI 25.12.7 on an emulated node (not rebuilt by `make.js`).
+- Rebuild the rest with `node docs/theme-preview/make.js` (add `video` for the recording) after changing `theme/` or `monitor_tab.htm`.
 
 ## Optional: matching colours for your own terminal
 

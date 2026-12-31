@@ -54,7 +54,7 @@ const controls = [
 
 // page content without what the theme script adds: it only ever adds .hm-x elements and hm-* classes
 const own = (page, id) => page.$eval('#' + id, e => { const c = e.cloneNode(true); c.querySelectorAll('.hm-x').forEach(x => x.remove());
-  c.querySelectorAll('[class*="hm-"]').forEach(x => { [...x.classList].filter(k => k.startsWith('hm-')).forEach(k => x.classList.remove(k)); if (!x.className) x.removeAttribute('class'); }); return c.innerHTML; });
+  c.querySelectorAll('[class*="hm-"]').forEach(x => { [...x.classList].filter(k => k.startsWith('hm-')).forEach(k => x.classList.remove(k)); if (!x.className) x.removeAttribute('class'); if (/^--h-/.test(x.getAttribute('style') || '')) x.removeAttribute('style'); }); return c.innerHTML; });
 
 async function drive(browser, css, name) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -121,6 +121,50 @@ async function open(browser, css, opt) {
   s.p = p; return s;
 }
 
+// the light show: every effect against the value it stands for
+async function lights(browser, css) {
+  const is = (msg, got, want) => check(msg, JSON.stringify(got) === JSON.stringify(want), got);
+  const make = tqs => table(tqs.map((q, i) => row(i + 2, q !== null, q === null ? false : String(i ? 60 : 1.5), q === null ? 'no data' : q + ' of 255, direct', q === null ? 'no data' : '4 on 2.4 GHz, 30 on 5 GHz')).join(''));
+  const net = inet(cell(true, '30'), cell(false, ''));
+  const s = await open(browser, css, { viewport: { width: 1280, height: 900 } }), p = s.p;
+  const bar = (y, x, n) => p.evaluate(([y, x, n]) => { const b = document.querySelectorAll('#nodes tr')[y + 1].cells[x].querySelectorAll('.hm-bar')[n || 0]; return b ? [b.querySelectorAll('.hm-on').length, b.children.length] : null; }, [y, x, n]);
+  const sky = () => p.evaluate(() => { const r = document.getElementById('haasmon'), n = r.querySelector('h2 .hm-sky'); return [r.classList.contains('hm-alarm'), n.querySelectorAll('.hm-on').length, n.children.length, r.querySelector('h2 .hm-state').textContent]; });
+  await s.load(make([255, 128, 16, 1, 0]), net);
+  is('light bar: 255 lights all 16 segments, 128 half, 16 and 1 one, 0 none', [await bar(0, 3), await bar(1, 3), await bar(2, 3), await bar(3, 3), await bar(4, 3)], [[16, 16], [8, 16], [1, 16], [1, 16], [0, 16]]);
+  is('client bars: one per band, 4 clients and a full 30', [await bar(0, 4, 0), await bar(0, 4, 1)], [[2, 8], [8, 8]]);
+  is('banner: all up lights every horizon line, no alarm, and says so', await sky(), [false, 8, 8, 'All 5 nodes up']);
+  await s.refresh(make([200, null, 16, 1, 0]), net);
+  is('banner: one of five down', await sky(), [true, 6, 8, '1 of 5 nodes down']);
+  is('light bar follows the value, and is absent without data', [await bar(0, 3), await bar(1, 3)], [[13, 16], null]);
+  check('only the segments that change are animated', await p.evaluate(() => document.querySelectorAll('#nodes tr')[1].cells[3].querySelectorAll('.hm-out').length) === 3);
+  await s.refresh(make([null, null, null, null, null]), net); is('banner: all down', await sky(), [true, 0, 8, '5 of 5 nodes down']);
+  await s.refresh(make([200, 200, 200, 200, 200]), net); is('banner: recovered', (await sky()).slice(0, 2), [false, 8]);
+  is('the meter shows one column per refresh, a down one marked', await p.evaluate(() => [...document.querySelectorAll('#internet .hm-vu')].map(v => [v.children.length, v.querySelectorAll('.hm-c-lost').length])), [[4, 0], [4, 4]]);
+  const pulse = y => p.evaluate(y => { const l = document.querySelectorAll('#nodes tr')[y + 1].cells[2].querySelector('.greendot'); return [parseFloat(l.style.getPropertyValue('--h-t')), parseFloat(l.style.getPropertyValue('--h-a'))]; }, y);
+  const [a, b] = [await pulse(0), await pulse(1)]; check('a slow ping pulses slower and heavier than a fast one', a[0] >= 2 && b[0] > a[0] && b[1] > a[1] && b[1] <= 1, [a, b]);
+  // every running animation: a loop takes at least 1.5 s, and only transform and opacity change
+  const anims = () => p.evaluate(() => document.getAnimations().filter(a => a.animationName).map(a => { const t = a.effect.getTiming(), props = new Set(a.effect.getKeyframes().flatMap(k => Object.keys(k))); ['offset', 'easing', 'composite', 'computedOffset'].forEach(k => props.delete(k)); return { n: a.animationName, loop: t.iterations === Infinity, d: t.duration, p: [...props].join() }; }));
+  let all = await anims();
+  check('full: loops take 1.5 s or more, and everything animates transform or opacity only', all.some(x => x.loop) && all.every(x => (!x.loop || x.d >= 1500) && /^(transform|opacity)$/.test(x.p)), all.filter(x => (x.loop && x.d < 1500) || !/^(transform|opacity)$/.test(x.p)));
+  check('full: the sweep runs once when a table lands', await p.evaluate(() => { const t = document.querySelector('#nodes table'); return document.getAnimations().some(a => a.animationName === 'hm-sweep' && a.effect.target === t && a.effect.getTiming().iterations === 1); }));
+  const mode = () => p.evaluate(() => [...document.querySelectorAll('.hm-fx button')].map(b => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join(' '));
+  const click = async t => { await p.click(`.hm-fx button:text-is("${t}")`); await p.waitForTimeout(50); };
+  is('the switch starts at full', await mode(), 'full* calm off');
+  const reqs = s.sent; await click('calm'); await s.refresh(make([100, 200, 200, 200, 200]), net); all = await anims();
+  is('calm: nothing loops, flashes or sweeps; bars stay', [await mode(), all.filter(x => x.loop || /flash|sweep/.test(x.n)).length, await bar(0, 3)], ['full calm* off', 0, [6, 16]]);
+  await click('off'); await s.refresh(make([255, 200, 200, 200, 200]), net);
+  const vis = q => p.evaluate(q => [...document.querySelectorAll(q)].filter(e => e.getClientRects().length).length, q);
+  is('off: no animation, bars or meters', [await mode(), (await anims()).length, await vis('.hm-bar, .hm-vu, .hm-sky')], ['full calm off*', 0, 0]);
+  const txt = await p.evaluate(() => document.getElementById('nodes').innerText + document.getElementById('internet').innerText + document.querySelector('.hm-sum').textContent);
+  check('off: every value is still there as text', ['1.5 ms', '60 ms', '255 of 255, direct', '4 on 2.4 GHz, 30 on 5 GHz', '30 ms', '5 of 5 nodes up'].every(t => txt.includes(t)), txt);
+  check('the switch sends nothing to the node', s.sent === reqs + 4);
+  await s.load(make([255, 200, 200, 200, 200]), net); is('the position is remembered', await mode(), 'full calm off*');
+  await p.evaluate(() => localStorage.setItem('haasmesh-effects', '"><img src=x onerror=window.PWNED=4>')); await s.load(make([255, 200, 200, 200, 200]), net);
+  is('a nonsense stored value means full', [await mode(), s.errors], ['full* calm off', []]);
+  const q = await open(browser, css, { reducedMotion: 'reduce' }); await q.load(make([255, 200, 200, 200, 200]), net); await q.refresh(make([100, null, 200, 200, 200]), net);
+  is('reduced motion turns full into calm, without any animation', await q.p.evaluate(() => [document.getElementById('haasmon').className, document.getAnimations().length, document.querySelector('.hm-fx').textContent.includes('reduced motion')]), ['hm-calm hm-alarm', 0, true]);
+}
+
 async function lamps(browser, css) {
   const is = (msg, got, want) => check(msg, JSON.stringify(got) === JSON.stringify(want), got);
   const first = [table(row(1, true, '0.08', 'this node') + row(2, true, '9.9', '200 of 255, direct', '14 on 2.4 GHz') + row(3, true, '49', '120 of 255, via 192.168.2.2', '9 on 2.4 GHz, 20 on 5 GHz') + row(4, true, false) + row(5, true, '20')), inet(cell(true, '12.3'), cell(true, '60.1'))];
@@ -140,12 +184,12 @@ async function lamps(browser, css) {
   is('clients: under 15 is ok, under 30 busy (both bands added)', [await g(1, 4), await g(2, 4)], [['OK', 'hm-lamp,hm-good'], ['BUSY', 'hm-lamp,hm-fair']]);
   is('nothing reported is a neutral lamp', [await g(3, 3), await g(3, 4)], [['NO DATA', 'hm-lamp,hm-none'], ['NO DATA', 'hm-lamp,hm-none']]);
   is('the node itself has no link lamp', await s.p.evaluate(() => document.querySelectorAll('#nodes tr')[1].cells[3].innerHTML), 'this node');
-  check('the summary counts nodes up, worst time and refresh time', /^4 of 5 nodes up \| worst ping 49 ms \(192\.168\.2\.3\) \| last refresh \d\d:\d\d:\d\d$/.test(await s.sum()), await s.sum());
+  check('the summary counts nodes up, worst time and refresh time', /^4 of 5 nodes up \(down: \.4\) \| worst ping 49 ms \(192\.168\.2\.3\) \| last refresh \d\d:\d\d:\d\d$/.test(await s.sum()), await s.sum());
   const before = s.sent; await s.refresh(...second);
   check('the theme sends no request of its own', s.sent === before + 2, s.sent - before);
   let l = await s.lamp('nodes', 1, 2);
   is('crossing a step marks the lamp and its row, and says what it was', pick(l, 'text', 'step', 'changed', 'row', 'was'), ['UP 10 ms', 'hm-fair', true, true, 'was 9.9 ms']);
-  check('and flashes it once', l.anim.length === 1 && /^hm-flash 1 /.test(l.anim[0]) && Number(l.anim[0].split(' ')[2]) >= 1000, l.anim);
+  check('and flashes it once', l.anim.filter(a => /^hm-flash 1 /.test(a) && Number(a.split(' ')[2]) >= 1000).length === 1, l.anim);
   is('at the upper limit it is poor', pick(await s.lamp('nodes', 2, 2), 'text', 'step', 'changed'), ['UP 50 ms', 'hm-poor', true]);
   is('coming back up is marked', pick(await s.lamp('nodes', 3, 2), 'text', 'changed', 'was'), ['UP 7.3 ms', true, 'was DOWN']);
   is('going down is marked', pick(await s.lamp('nodes', 4, 2), 'text', 'changed', 'was'), ['DOWN', true, 'was 20 ms']);
@@ -155,7 +199,7 @@ async function lamps(browser, css) {
   is('and have a history, a dot for no data', [[...(await s.lamp('nodes', 1, 3)).hist].length, (await s.lamp('nodes', 3, 4)).hist], [2, '\u00b7\u00b7']);
   is('a small difference is not marked', pick(await s.lamp('nodes', 0, 2), 'text', 'changed', 'row', 'was'), ['UP 0.1 ms', false, false, null]);
   is('a red internet lamp with a time means one of its two pings was lost', pick(await s.lamp('internet', 0, 2), 'text', 'changed'), ['DOWN 1 of 2 lost', true]);
-  check('the summary follows', /^4 of 5 nodes up \| worst ping 50 ms \(192\.168\.2\.3\) /.test(await s.sum()), await s.sum());
+  check('the summary follows', /^4 of 5 nodes up \(down: \.5\) \| worst ping 50 ms \(192\.168\.2\.3\) /.test(await s.sum()), await s.sum());
   is('the history has one mark per refresh, a cross for down', [(await s.lamp('nodes', 3, 2)).hist, (await s.lamp('nodes', 4, 1)).hist], ['\u00d7\u2581', '\u2582\u00d7']);
   await s.refresh(...second);
   is('the marks go away with the next refresh', await s.p.$$eval('.hm-changed, .hm-row, .hm-was', e => e.length), 0);
@@ -181,8 +225,9 @@ async function lamps(browser, css) {
   is('malformed link or client values give NO DATA', [...new Set(nd)], ['NO DATA']);
   await s.refresh(table(evilRows), inet(cell(true, '&lt;b&gt;9&lt;/b&gt;'), '<th></th>'));
   is('a row that is not a node address is ignored', pick(await s.lamp('nodes', evil.length + 2, 2), 'text', 'hist'), ['UP', null]);
-  check('the summary counts only node rows', /^11 of 12 nodes up \| worst ping not known \| /.test(await s.sum()), await s.sum());
+  check('the summary counts only node rows', /^11 of 12 nodes up \(down: \.18\) \| worst ping not known \| /.test(await s.sum()), await s.sum());
   await s.refresh('<table></table>', '<table><tr></tr></table>'); await s.refresh('', 'x'.repeat(10) + '<table><tr><th></th></tr></table>'.repeat(2)).catch(() => {});
+  is('hostile data lights no bar', await s.p.$$eval('#nodes .hm-bar', e => e.length), 0);
   is('hostile data: no script errors and nothing ran', [s.errors, await s.p.evaluate(() => window.PWNED === undefined)], [[], true]);
 
   s = await open(browser, css, { reducedMotion: 'reduce', viewport: { width: 390, height: 800 } }); await s.load(...first); for (let i = 0; i < 30; i++) await s.refresh(...(i % 2 ? first : second));
@@ -190,6 +235,7 @@ async function lamps(browser, css) {
   is('reduced motion: no animation, the static marker remains', [await s.p.evaluate(() => document.getAnimations().length), l.changed, l.was], [0, true, 'was 20 ms']);
   const w = await s.p.evaluate(() => document.documentElement.scrollWidth); check('times, markers and history fit a 390 px phone', w <= 390, w);
 
+  await lights(browser, css);
   s = await open(browser, ''); await s.load(...first); await s.refresh(...second);
   is('theme off: no times, markers, history or summary', [await s.p.$$eval('[class*="hm-"]', e => e.length), await s.p.$$eval('#nodes span', e => e.map(x => x.textContent).join(''))], [0, '']);
 }

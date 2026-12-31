@@ -48,6 +48,66 @@ for (var k = 0; k < 19; k++) myNodes();
   .replace(/<%:([^%]*)%>/g, '$1').replace(/<%=luci\.dispatcher\.build_url\([^%]*\)%>/g, '#').replace(/[ \t]+$/gm, '').trimEnd() + '\n';
 fs.writeFileSync(path.join(here, 'index.html'), html);
 
+// ---- demo.html: the same page and theme files, with a scripted story instead of a node
+const story = String(function () {
+  // [caption, link quality of .6 (null = down), its ping, internet pings ([ms, answered]), clients of .4 on 5 GHz]
+  var ok = [[12, 1], [58, 1]], S = [
+    ['All healthy: 6 of 6 nodes up, strong links, quick pings', 236, 4, ok, 5], ['All healthy: 6 of 6 nodes up, strong links, quick pings', 233, 5, ok, 6], ['All healthy: 6 of 6 nodes up, strong links, quick pings', 238, 4, ok, 5],
+    ['The link to the outbuilding (.6) gets weaker', 204, 9, ok, 5], ['The link to the outbuilding (.6) gets weaker: fair', 166, 19, ok, 6], ['The link to the outbuilding (.6) gets weaker: fair', 131, 38, ok, 5],
+    ['The link to the outbuilding (.6) gets weaker: poor, slow pings', 92, 64, ok, 6], ['The link to the outbuilding (.6) gets weaker: poor, slow pings', 58, 97, ok, 6],
+    ['Node .6 drops off the mesh: alarm colours, horizon lines go out', null, 0, ok, 5], ['Node .6 is down', null, 0, ok, 6], ['Node .6 is down, and now the internet gets slow', null, 0, [[71, 1], [139, 1]], 6],
+    ['Node .6 is back; internet pings spike', 128, 41, [[168, 1], [204, 1]], 7], ['The internet loses a ping', 171, 18, [[212, 1], [0, 0]], 6], ['The internet settles', 203, 9, [[88, 1], [146, 1]], 8],
+    ['A busy access point: clients pile up on .4', 222, 6, [[31, 1], [64, 1]], 14], ['A busy access point: clients pile up on .4', 231, 5, ok, 21], ['A crowded access point: 30 and more clients on .4', 235, 4, ok, 31],
+    ['The crowd moves on', 236, 5, ok, 13], ['Everything has recovered', 237, 4, ok, 6], ['Everything has recovered', 235, 5, ok, 5]];
+  var i = 0, on = true, bar = document.getElementById('demo'), text = bar.querySelector('span'), stop = bar.querySelector('button');
+  window.demoAnswer = function (cmd) {
+    var f = S[i % S.length], w = (i * 7) % 5;
+    if (cmd.indexOf('internethtml') > -1) return '<table><tr> <th>Location</th> <th>Google</th> <th>OpenWRT</th> </tr><tr><th>Pings</th>' + f[3].map(function (p) { return '<th><span class="' + (p[1] ? 'green' : 'red') + 'dot"></span> &nbsp ' + (p[0] + (p[1] ? w : 83)) + ' ms</th>'; }).join('') + '</tr></table>';
+    if (cmd.indexOf('nodeshtml') < 0) return 'Simulated output.';
+    var out = '<table><tr> <th>Node IP</th> <th>Mesh</th> <th>Ping</th> <th>Link quality</th> <th>Wi-Fi clients</th> </tr>';
+    for (var n = 1; n <= 6; n++) {
+      var up = n < 6 || f[1] !== null, lamp = function (t) { return up ? '<span class=greendot' + t + ' onclick="flashNode(' + n + ')"></span>' : '<span class=reddot onclick="removeNode(' + n + ')"></span>'; };
+      var ms = n === 1 ? 0.1 : n === 6 ? f[2] + w / 5 : n === 5 ? 6 + w / 2 : 0.7 + ((i + n) % 4) * 0.4, tq = n === 6 ? f[1] : n === 5 ? 226 + w : 251 + (i + n) % 5;
+      out += '<tr><th>' + (n === 1 ? '192.168.2.1' : '<a href="#">192.168.2.' + n + '</a>') + '</th><th>' + lamp('') + '</th><th>' + lamp(' data-ms="' + ms.toFixed(3) + '"') + '</th><th>' +
+        (n === 1 ? 'this node' : !up ? 'no data' : tq + ' of 255, ' + (n === 6 ? 'via 192.168.2.5' : 'direct')) + '</th><th>' + (n === 1 || !up ? 'no data' : (n * 3) % 5 + ' on 2.4 GHz, ' + (n === 4 ? f[4] : (n * 5) % 7) + ' on 5 GHz') + '</th></tr>';
+    }
+    return out + '</table>Simulated data, script code version 1.01';
+  };
+  window.demoStart = function () {
+    for (var k = 0; k < 9; k++) myNodes();
+    var show = function () { text.textContent = S[i % S.length][0]; };
+    show();
+    setInterval(function () { if (on) { i++; show(); myNodes(); } }, 2400);
+    stop.addEventListener('click', function () { on = !on; stop.textContent = on ? 'Pause' : 'Play'; });
+  };
+});
+const demo = read('monitor_tab.htm').replace('<%+header%>', () => `<!DOCTYPE html>
+<html lang="en" data-darkmode="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HaasMesh monitor - DEMO, simulated data</title>
+<style>${frame}
+#demo{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin:-5px -5px 8px;padding:8px 16px;font:bold 15px/1.4 monospace;color:#130826;background:#ffe15a}
+#demo span{flex:1}#demo button{font:inherit;padding:2px 14px;color:#ffe15a;background:#130826;cursor:pointer}</style>
+<style>
+${read('theme/synth.css')}</style></head><body><div id="demo"><b>DEMO - simulated data</b><span></span><small>new data every 2.4 s here, every 30 s on a node</small><button type="button">Pause</button></div>
+<div id="maincontent" class="container">
+<script>(${story})();
+function XHR(){} XHR.prototype.post=function(u,d,cb){var a=demoAnswer(d.cmd);if(/getapssid/.test(d.cmd))a='DemoWifi';if(/getmeshname/.test(d.cmd))a='DemoMesh';setTimeout(function(){cb({response:a})},0)};
+</script>
+`).replace('<%+footer%>', () => `</div>
+<script>
+${read('theme/synth.js')}</script>
+<script>demoStart();</script></body></html>`)
+  .replace(/<%:([^%]*)%>/g, '$1').replace(/<%=luci\.dispatcher\.build_url\([^%]*\)%>/g, '#').replace(/[ \t]+$/gm, '').trimEnd() + '\n';
+fs.writeFileSync(path.join(here, 'demo.html'), demo);
+
+// node docs/theme-preview/make.js video   records one round of the story (demo.webm; demo.mp4 was made from it with ffmpeg)
+async function video(b) {
+  const size = { width: 1600, height: 900 }, dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'hm-'));
+  const c = await b.newContext({ viewport: size, recordVideo: { dir, size } }), p = await c.newPage();
+  await p.goto('file://' + path.join(here, 'demo.html')); await p.waitForTimeout(20 * 2400 + 1500);
+  const v = p.video(); await c.close(); await v.saveAs(path.join(here, 'demo.webm'));
+  fs.rmSync(dir, { recursive: true });
+}
+
 (async () => {
   const b = await require('playwright').chromium.launch();
   for (const [name, width, height] of [['monitor-1600x1000', 1600, 1000], ['monitor-390x800', 390, 800]]) {
@@ -73,5 +133,6 @@ fs.writeFileSync(path.join(here, 'index.html'), html);
   const t = await b.newPage({ viewport: { width: 760, height: 430 } });
   await t.setContent(`<body style="margin:0;padding:14px;background:#130826;color:#ece4ff"><b style="font:bold 13px monospace;color:#ffe15a">SAMPLE DATA - preview only</b><pre style="font:15px/1.25 'DejaVu Sans Mono',monospace"><span>${body}</span></pre>`);
   await t.screenshot({ path: path.join(here, 'terminal.png') });
+  if (process.argv[2] === 'video') await video(b);
   await b.close();
 })();

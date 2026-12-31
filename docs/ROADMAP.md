@@ -106,7 +106,9 @@ The MCP server itself runs on the owner's PC next to the assistant and talks SSH
 Names that devices choose for themselves (host names, network names) are passed as data and escaped, as on the map: they must never
 be able to instruct the assistant.
 
-### Follow-up that finishes wave 3: "watchtower" (the session rippled to every node)
+### Follow-up that finishes wave 3: "Locking Down The Gibson" (the session rippled to every node)
+
+The owner's name for it. In scripts and logs the short name is `lockdown`.
 
 Requested 31 December 2026. One trigger on the R4S extends an assist session to the whole mesh, for the case where something looks
 wrong and every unit should be watched at once.
@@ -118,9 +120,10 @@ wrong and every unit should be watched at once.
 | Each node keeps its own deadline | A node counts the time to live from when it received the token (no reliance on clocks agreeing) and stops answering after it, even if the R4S never says "close". |
 | Not all-or-nothing | Unlike a Wi-Fi change, a unit that cannot be reached must not block the rest: the answer lists which units did not report. |
 | What it adds while active | A snapshot of every unit at the start (clients, links, logins) to compare against; then client lists, links and logins from every unit at a short interval, into the central log. |
-| Visible | Every node's page shows "watchtower active until hh:mm" and who opened it. One session at a time. |
+| Visible | Every node's page shows "LOCKING DOWN THE GIBSON until hh:mm" and who opened it. One session at a time. |
 | Closing | "Close now" on the R4S ripples out the same way; the deadline closes it anyway. Shorter default than a normal session (15 minutes), renewable by the owner only. |
-| Read-only | Watchtower widens where the questions go, not what may be done. Actions stay in the second tier, one confirmation each. |
+| Read-only by itself | It widens where the questions go, not what may be done. Actions stay in the second tier, one confirmation each. |
+| The one action that fits the name | "Hold new devices": for the length of the session, devices never seen before get no address and no way out. Off unless the owner ticks it when opening the session. |
 
 Built last, after the single-R4S assist session has been used for real.
 

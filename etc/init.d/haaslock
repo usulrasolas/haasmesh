@@ -1,0 +1,4 @@
+#!/bin/sh /etc/rc.common
+# Re-applies a stored lockdown before the network and the ssh server come up (script/lockdown.sh).
+START=11
+boot() { /root/script/lockdown.sh boot; }

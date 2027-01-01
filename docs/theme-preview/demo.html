@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en" data-darkmode="true"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>HaasMesh monitor - DEMO, simulated data</title>
+<style>:root{--font-sans:Helvetica,Arial,sans-serif}*,*::before,*::after{margin:0;padding:0;border:0;box-sizing:border-box}
+body{font:13px/18px var(--font-sans);color:var(--text-color-high);padding:5px}table{border-collapse:collapse}
+header{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;padding:8px 12px;margin-bottom:12px}header .brand{font-size:20px}header a{text-decoration:none}
+.container{max-width:1180px;margin:auto}input{display:inline-block;width:210px;padding:4px}input[type=button]{width:auto;cursor:pointer}pre{white-space:pre-wrap;word-wrap:break-word}
+#sample{position:sticky;top:0;z-index:9;padding:6px;text-align:center;font:bold 14px/1.4 monospace;color:#130826;background:#ffe15a}
+#demo{position:sticky;top:0;z-index:9;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin:-5px -5px 8px;padding:8px 16px;font:bold 15px/1.4 monospace;color:#130826;background:#ffe15a}
+#demo span{flex:1}#demo button{font:inherit;padding:2px 14px;color:#ffe15a;background:#130826;cursor:pointer}</style>
+<style>
+/* HaasMesh synthwave look, on top of LuCI's Bootstrap theme (dark mode). tests/test_theme.sh checks the contrasts. */
+:root:root {
+	--h-bg: #130826;
+	--h-panel: #1f0f3d;
+	--h-raised: #2c1656;
+	--h-grid: #43206e;
+	--h-line: #6b3fa8;
+	--h-term: #08040f;
+	--h-ink: #ece4ff;
+	--h-dim: #bcaee3;
+	--h-read: #9df5e6;
+	--h-pink: #ff5cbe;
+	--h-cyan: #3fe8ff;
+	--h-cyan-dim: #1fa9cc;
+	--h-yellow: #ffe15a;
+	--h-up: #4dffa6;
+	--h-up-dim: #25c07a;
+	--h-down: #ff7385;
+	--h-down-dim: #f2566c;
+	--h-violet: #c79cff;
+	--h-orange: #ff9d4d;
+	--h-haze: #2a1150;
+	--h-broken: #3d0f24;
+	--h-sunset: linear-gradient(90deg, var(--h-pink), var(--h-orange), var(--h-yellow));
+	--h-rainbow: var(--h-pink), var(--h-orange), var(--h-yellow), var(--h-up), var(--h-cyan), var(--h-violet);
+	--h-mono: ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+	--background-color-h: 262;
+	--background-color-s: 65%;
+	--background-color-l: 9%;
+	--background-color-high: var(--h-bg);
+	--background-color-medium: var(--h-panel);
+	--background-color-low: var(--h-panel);
+	--text-color-highest: #fff;
+	--text-color-high: var(--h-ink);
+	--text-color-medium: var(--h-dim);
+	--text-color-low: var(--h-dim);
+	--border-color-high: var(--h-line);
+	--border-color-medium: var(--h-grid);
+	--border-color-low: var(--h-raised);
+	--primary-color-high: var(--h-cyan);
+	--primary-color-medium: var(--h-cyan);
+	--primary-color-low: var(--h-cyan-dim);
+	--error-color-high-rgb: 255, 115, 133;
+	--error-color-medium: var(--h-down);
+	--error-color-low: var(--h-down-dim);
+	--success-color-high-rgb: 77, 255, 166;
+	--success-color-medium: var(--h-up);
+	--success-color-low: var(--h-up-dim);
+	--warn-color-high: var(--h-orange);
+	--warn-color-medium: var(--h-orange);
+	--warn-color-low: var(--h-yellow);
+	--font-mono: var(--h-mono);
+}
+html { background: radial-gradient(70% 60% at 0 0, var(--h-haze), transparent) fixed, radial-gradient(60% 50% at 100% 20%, var(--h-haze), transparent) fixed, var(--h-bg); }
+body { background: transparent; }
+body::before { content: ""; position: fixed; z-index: -1; left: -60%; right: -60%; bottom: 0; height: 34vh; transform: perspective(240px) rotateX(58deg); transform-origin: 50% 100%; background: repeating-linear-gradient(90deg, var(--h-grid) 0 1px, transparent 1px 64px), repeating-linear-gradient(0deg, var(--h-grid) 0 1px, transparent 1px 40px); mask: linear-gradient(transparent, #000 70%); pointer-events: none; }
+h2 { width: fit-content; color: var(--h-pink); background: var(--h-sunset) text; -webkit-text-fill-color: transparent; }
+h3, legend { color: var(--h-cyan); }
+h4 { color: var(--h-violet); }
+.cbi-section > h3, .cbi-section > legend { padding-left: 10px; border-left: 4px solid var(--h-violet); }
+.cbi-value-title { color: var(--h-violet) !important; }
+a:hover { color: var(--h-yellow); }
+:root :focus-visible { outline: 2px solid var(--h-yellow); outline-offset: 2px; }
+header { background: linear-gradient(var(--h-raised), var(--h-bg)); border-bottom: 2px solid; border-image: linear-gradient(90deg, var(--h-rainbow)) 1; box-shadow: 0 1px 14px #ff5cbe66; color: var(--h-dim); }
+header a, .nav .dropdown-menu li a { color: var(--h-ink); text-shadow: none; }
+header .brand { color: var(--h-yellow); }
+header .brand:hover, header ul .active > a, .nav a:hover { color: var(--h-cyan); }
+#topmenu > li { --h-c: var(--h-cyan); }
+#topmenu > li:nth-child(5n+1) { --h-c: var(--h-pink); }
+#topmenu > li:nth-child(5n+2) { --h-c: var(--h-orange); }
+#topmenu > li:nth-child(5n+3) { --h-c: var(--h-yellow); }
+#topmenu > li:nth-child(5n+4) { --h-c: var(--h-up); }
+#topmenu > li > a { color: var(--h-c); box-shadow: inset 0 -3px var(--h-c); }
+#topmenu > li:hover > a { color: var(--h-bg); background: var(--h-c); }
+#topmenu .menu::after { border-top-color: currentColor; }
+.dropdown-menu, .nav .dropdown-menu { background-color: var(--h-panel); }
+.dropdown-menu a { color: var(--h-ink); text-shadow: none; }
+#topmenu .dropdown-menu { border: 1px solid var(--h-c); box-shadow: 0 6px 18px var(--h-term); }
+.dropdown-menu a:hover, .nav .dropdown-menu li a:hover { background: var(--h-raised); color: var(--h-c, #fff); box-shadow: inset 4px 0 var(--h-c); }
+.close, .close:hover { color: var(--h-ink); text-shadow: none; }
+.tabs, .cbi-tabmenu { --tab-bar-background-color: #0000; --tab-inactive-background-color: var(--h-panel); --tab-inactive-text-color: var(--h-dim); --tab-inactive-hover-background-color: var(--h-raised); --tab-inactive-border-color: var(--h-line); --tab-active-border-color: var(--h-line); }
+.tabs > .active, .cbi-tabmenu > .cbi-tab { color: var(--h-yellow); border-top: 2px solid var(--h-orange); }
+.table-titles, .cbi-section-table-titles, .table > tbody > tr:first-child:has(th) { background: var(--h-sunset) !important; }
+.table-titles .th, .cbi-section-table-titles .th { color: var(--h-bg); }
+pre, #syslog { background: var(--h-term); color: var(--h-read); border-color: var(--h-line); }
+input, textarea, select, .cbi-dropdown:not(.btn):not(.cbi-button), .cbi-dynlist > .item { background: var(--h-term); border-left: 3px solid var(--h-violet); }
+.cbi-select select { background: none; }
+select[multiple] { background-color: var(--h-term); }
+input[type="checkbox"], input[type="radio"] { --bd-color: var(--h-violet); --fg-color: var(--h-yellow); background: none; border: 0 !important; }
+.btn, .cbi-button, .item::after { --default-btn-background: linear-gradient(var(--h-raised), var(--h-panel)); text-shadow: none; }
+:is(.btn, .cbi-button):is(:hover, :focus), :is(input, button, textarea, select):is(:hover, :focus), .cbi-dropdown[open] { --focus-color-rgb: 255, 92, 190; }
+.modal { border: 2px solid; border-image: linear-gradient(120deg, var(--h-rainbow)) 1; box-shadow: 0 0 30px #ff5cbe66; }
+.modal > h4 { color: var(--h-yellow); }
+#modal_overlay { background: #08040fd1; }
+#modal_overlay:has(.login) { background: radial-gradient(circle 170px at 50% 230px, var(--h-yellow), var(--h-orange) 45%, var(--h-pink) 99%, transparent), var(--h-bg); }
+.modal.login { margin-top: 230px; }
+.modal.login > button.important { background: var(--h-sunset); border: 0; --on-color: var(--h-bg); }
+.alert-message { background: linear-gradient(var(--h-yellow), var(--h-orange)); }
+.alert-message.notice, .modal.alert-message { background: var(--h-panel); color: var(--h-ink); }
+.alert-message:not(.notice):not(.modal) a:not(.btn) { color: inherit; text-decoration: underline; }
+.cbi-section-error { background: var(--h-term); border-color: var(--h-down); }
+.cbi-section-error ul li { color: var(--h-down); }
+.cbi-dropdown[open] > ul.dropdown { border-color: var(--h-line); box-shadow: 0 0 8px var(--h-line); }
+.ifacebox .ifacebox-head { background: var(--h-raised); }
+.ifacebox .ifacebox-head.active { background: var(--h-cyan); }
+.ifacebadge-active { border-color: var(--h-cyan); }
+.cbi-progressbar > div { background: var(--h-grid); box-shadow: inset 0 0 0 1px var(--h-pink); }
+/* ---- monitor page */
+#haasmon { font-family: var(--h-mono); color: var(--h-ink); padding-bottom: 24px; }
+#haasmon > br { display: none; }
+#haasmon h2 { position: relative; margin: 8px 0 22px; padding: 30px 20px 60px; font: bold 30px/1.15 var(--h-mono); letter-spacing: .12em; text-transform: uppercase; width: auto; -webkit-text-fill-color: currentColor; color: var(--h-yellow); text-shadow: 0 0 2px var(--h-bg), 0 0 16px #ff5cbecc; border: 1px solid var(--h-pink); box-shadow: 0 0 18px #ff5cbe59, inset 0 0 40px #6b3fa859; overflow: hidden; isolation: isolate; background: linear-gradient(var(--h-bg) 30%, var(--h-raised) 64%, var(--h-bg) 0); }
+#haasmon h2::before, .hm-state::after { content: ""; position: absolute; z-index: -1; right: 7%; bottom: 36%; width: 150px; height: 75px; border-radius: 75px 75px 0 0; }
+#haasmon h2::before { background: linear-gradient(var(--h-yellow), var(--h-pink) 85%); mask: linear-gradient(#000 40%, #0000 0), repeating-linear-gradient(transparent 0 3px, #000 3px 13px); }
+#haasmon h2::after, .hm-sky { content: ""; position: absolute; z-index: -1; left: -50%; right: -50%; bottom: 0; height: 36%; transform: perspective(60px) rotateX(50deg); transform-origin: 50% 0; }
+#haasmon h2::after { background: repeating-linear-gradient(90deg, var(--h-line) 0 1px, transparent 1px 44px); }
+#haasmon h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 18px 0 0; padding: 6px 12px; font: bold 14px/1.5 var(--h-mono); color: var(--h-cyan); background: linear-gradient(90deg, var(--h-raised), var(--h-panel)); border: 1px solid var(--h-line); border-left: 5px solid; }
+#haasmon h3:nth-of-type(5n+2) { color: var(--h-orange); }
+#haasmon h3:nth-of-type(5n+3) { color: var(--h-violet); }
+#haasmon h3:nth-of-type(5n+4) { color: var(--h-up); }
+#haasmon h3:nth-of-type(5n) { color: var(--h-pink); }
+#haasmon h3::before { content: ">"; }
+#haasmon h3 input { margin-left: auto; }
+#haasmon :is(pre, #internet, #nodes, #map, form) { margin: 0; padding: 12px 14px; font: 13px/1.5 var(--h-mono); color: var(--h-read); background: repeating-linear-gradient(transparent 0 2px, #6b3fa829 2px 3px) var(--h-term); border: 1px solid var(--h-line); border-top: 0; border-radius: 0; box-shadow: inset 0 0 28px #3fe8ff12; }
+#haasmon pre { overflow-x: auto; }
+#haasmon > pre:last-of-type { margin-bottom: 16px; }
+#haasmon form > br:last-child, #haasmon form > br:nth-last-child(2) { display: none; }
+#haasmon :is(#internet, #nodes) { overflow-x: auto; line-height: 1.7; }
+#haasmon #map pre, #haasmon #nodes pre { padding: 0; border: 0; background: none; box-shadow: none; }
+#haasmon form { color: var(--h-ink); }
+#haasmon form label { font: inherit; }
+#haasmon > input { margin: 12px 0; }
+#haasmon > input + pre { border-top: 1px solid var(--h-line); }
+#haasmon table { width: 100%; margin-bottom: 10px; border: 1px solid var(--h-grid); }
+#haasmon th { padding: 7px 12px; text-align: left; font-weight: normal; color: var(--h-read); border-bottom: 1px solid var(--h-grid); }
+#haasmon :is(tr, tr:nth-child(even)) { background: none; }
+#haasmon tr:hover { background: var(--h-panel); }
+#haasmon tr:first-child { background: var(--h-sunset); }
+#haasmon tr:first-child th { color: var(--h-bg); font-weight: bold; text-transform: uppercase; border-bottom-color: var(--h-pink); }
+#nodes table { table-layout: fixed; }
+#nodes th { width: 11%; font-size: 12px; }
+#nodes th:nth-child(2) { width: 15%; } #nodes th:nth-child(3) { width: 21%; } #nodes th:nth-child(4) { width: 28%; } #nodes th:nth-child(5) { width: 25%; }
+#haasmon a { color: var(--h-cyan); text-decoration: underline; }
+#haasmon a:hover { color: var(--h-yellow); }
+#haasmon :is(.greendot, .reddot, .hm-lamp) { position: relative; display: inline-block; width: auto; height: auto; min-width: 6.5em; padding: 2px 8px; border: 1px solid; border-radius: 2px; background: var(--h-term); font: bold 12px/1.4 var(--h-mono); letter-spacing: .08em; text-shadow: 0 0 8px; white-space: pre; }
+#haasmon .greendot { color: var(--h-up); }
+#haasmon .reddot { color: var(--h-down); border-style: dashed; background: repeating-linear-gradient(135deg, var(--h-broken) 0 5px, var(--h-term) 5px 10px); }
+#haasmon .greendot::before { content: var(--h-g, "\25CF") " UP"; }
+#haasmon .reddot::before { content: "\2715  DOWN"; }
+#haasmon [onclick] { cursor: pointer; }
+#haasmon .hm-lamp { min-width: 0; color: var(--h-up); margin-right: 8px; }
+#haasmon .hm-lamp::before { content: var(--h-g, "\25CF") " "; }
+#haasmon .hm-fair { --h-g: "\25C6"; color: var(--h-yellow); border-style: double; border-width: 3px; padding: 0 6px; }
+#haasmon .hm-poor { --h-g: "\25B2"; color: var(--h-orange); border-style: dotted; border-width: 2px; padding: 1px 7px; }
+#haasmon .hm-none { --h-g: "\25CB"; color: var(--h-dim); text-shadow: none; }
+#haasmon .hm-moved { font-size: 0; }
+.hm-lights { display: flex; gap: 10px; align-items: center; min-height: 9px; margin-top: 5px; }
+.hm-hist { display: flex; justify-content: flex-end; min-width: 0; overflow: hidden; font: 8px/1.1 var(--h-mono); color: var(--h-dim); white-space: nowrap; }
+.hm-was { margin-left: 8px; font: bold 12px/1.4 var(--h-mono); color: var(--h-yellow); white-space: nowrap; }
+.hm-was::before { content: "\25C0  "; }
+#haasmon tr.hm-row { background: var(--h-panel); box-shadow: inset 4px 0 var(--h-yellow); }
+.hm-sum, .hm-note { display: block; padding: 10px 14px; border: 1px solid var(--h-line); border-top: 0; background: var(--h-term); }
+.hm-sum { font: bold 15px/1.5 var(--h-mono); color: var(--h-yellow); }
+.hm-sum:empty { display: none; }
+.hm-note { font: 12px/1.5 var(--h-mono); color: var(--h-dim); }
+#haasmon input { font: 13px/1.4 var(--h-mono); border-radius: 2px; }
+#haasmon input[type="text"] { height: 32px; max-width: 100%; color: var(--h-ink); border: 1px solid var(--h-line); }
+/* run = cyan, change = yellow and round, dangerous = red, dashed, cut corners */
+#haasmon input[type="button"], .hm-fx button { --h-c: var(--h-cyan); padding: 5px 14px; color: var(--h-c); background: var(--h-panel); border: 1px solid var(--h-c); word-break: normal; white-space: normal; }
+#haasmon :is(input[onclick^="change"], input[onclick^="update"]) { --h-c: var(--h-yellow); border-radius: 12px; }
+#haasmon :is(input[onclick^="reboot"], input[onclick^="factory"]) { --h-c: var(--h-down); border: 2px dashed; clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px); }
+#haasmon input[type="button"]:hover, .hm-fx button:hover, .hm-fx .hm-sel { color: var(--h-bg); background: var(--h-c); }
+/* light show, driven by synth.js */
+.hm-fx { display: block; margin: -12px 0 0; text-align: right; font: 12px/1.6 var(--h-mono); color: var(--h-dim); }
+.hm-fx button { padding: 2px 12px; font: inherit; margin-left: 4px; }
+.hm-why { margin-left: 8px; }
+.hm-state { display: block; margin-top: 4px; font-size: 14px; letter-spacing: .06em; color: var(--h-up); }
+.hm-alarm .hm-state { color: var(--h-down); }
+.hm-alarm .hm-state::before { content: "\26A0  "; }
+.hm-c-good { color: var(--h-up); }
+.hm-c-fair { color: var(--h-yellow); }
+.hm-c-poor { color: var(--h-orange); }
+.hm-bar { display: flex; gap: 2px; }
+.hm-bar i { position: relative; width: 7px; height: 8px; background: var(--h-raised); transform: skewX(-18deg); }
+.hm-bar i::before, .hm-sky i::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0; }
+.hm-bar .hm-on::before, .hm-sky .hm-on::before { opacity: 1; }
+.hm-full .hm-bar { filter: drop-shadow(0 0 3px); }
+.hm-band { display: flex; align-items: center; gap: 4px; font: 10px/1 var(--h-mono); color: var(--h-dim); }
+.hm-band .hm-bar { gap: 1px; }
+.hm-band i { width: 5px; }
+.hm-vu { display: flex; gap: 2px; height: 26px; }
+.hm-vu i { width: 6px; background: linear-gradient(0deg, var(--h-violet), currentColor 70%); transform: scaleY(var(--h-v)); transform-origin: bottom; }
+.hm-vu .hm-c-lost { background: repeating-linear-gradient(0deg, var(--h-down) 0 3px, transparent 3px 6px); }
+#haasmon:not(.hm-off) .hm-vu + .hm-hist { display: none; }
+.hm-sky { display: flex; flex-direction: column; justify-content: space-between; color: var(--h-cyan); }
+.hm-state::after { background: repeating-linear-gradient(var(--h-down) 0 9px, var(--h-broken) 9px 13px); opacity: 0; }
+.hm-alarm .hm-state::after { opacity: 1; }
+.hm-alarm .hm-sky { color: var(--h-down); }
+#haasmon.hm-alarm h2 { border-color: var(--h-down); }
+.hm-sky i { position: relative; height: 2px; background: var(--h-grid); }
+.hm-off :is(.hm-bar, .hm-band, .hm-vu, .hm-sky) { display: none; }
+.hm-off * { text-shadow: none !important; }
+.hm-full :is(.greendot, .reddot)::after { content: ""; position: absolute; inset: -2px; border-radius: 3px; box-shadow: 0 0 14px 1px; opacity: 0; pointer-events: none; }
+@media (max-width: 600px) {
+	#haasmon h2 { padding: 18px 125px 58px 12px; font-size: 20px; letter-spacing: .06em; }
+	#haasmon h2::before, h2 .hm-state::after { width: 100px; height: 50px; right: 4%; }
+	#haasmon th { padding: 7px 6px; }
+	#haasmon :is(.greendot, .reddot) { min-width: 0; padding: 4px 6px; }
+	#nodes table, #nodes tbody { display: block; }
+	#nodes tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid var(--h-line); }
+	#nodes tr:first-child { display: none; }
+	#nodes th { width: auto !important; border: 0; }
+	#nodes th:first-child { grid-column: 1 / 3; font-weight: bold; }
+	#nodes th:nth-child(n+2)::before { display: block; font: 11px/1.6 var(--h-mono); color: var(--h-dim); }
+	#nodes th:nth-child(2)::before { content: "MESH"; }
+	#nodes th:nth-child(3)::before { content: "PING"; }
+	#nodes th:nth-child(4)::before { content: "LINK QUALITY"; }
+	#nodes th:nth-child(5)::before { content: "WI-FI CLIENTS"; }
+	#haasmon .hm-lamp { margin-right: 4px; }
+	#nodes .hm-bar { gap: 1px; }
+	#nodes .hm-bar i { width: 5px; }
+	#nodes .hm-band i { width: 4px; }
+	.hm-was { display: block; margin: 4px 0 0; }
+	#nodes .hm-lights { flex-wrap: wrap; gap: 5px; }
+	.hm-vu { gap: 1px; }
+	.hm-vu i { width: 3px; }
+	.hm-state { font-size: 12px; }
+	#haasmon input[type="button"] { min-height: 38px; }
+	#haasmon form input { width: 100%; margin: 4px 0; }
+	#haasmon form br { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+	@keyframes hm-lamp { 50% { opacity: var(--h-a, .3); } }
+	@keyframes hm-flash { 40% { opacity: .25; } }
+	@keyframes hm-in { from { opacity: 0; } to { opacity: 1; } }
+	.hm-full .greendot::after { animation: hm-lamp var(--h-t, 4s) ease-in-out infinite; }
+	.hm-full .reddot::after { --h-a: .8; animation: hm-lamp 3s steps(3) infinite; }
+	.hm-full .hm-changed :is(.greendot, .reddot, .hm-lamp) { animation: hm-flash 1.2s ease-out 1; }
+	.hm-in::before, .hm-vu .hm-in { animation: hm-in .5s calc(var(--h-i, 0) * 50ms) backwards; }
+	.hm-out::before { animation: hm-in .5s calc(var(--h-i, 0) * 50ms) reverse backwards; }
+	.hm-state::after { transition: opacity 1.2s; }
+}
+</style></head><body><div id="demo"><b>DEMO - simulated data</b><span></span><small>new data every 2.4 s here, every 30 s on a node</small><button type="button">Pause</button></div>
+<div id="maincontent" class="container">
+<script>(function () {
+  // [caption, link quality of .6 (null = down), its ping, internet pings ([ms, answered]), clients of .4 on 5 GHz]
+  var ok = [[12, 1], [58, 1]], S = [
+    ['All healthy: 6 of 6 nodes up, strong links, quick pings', 236, 4, ok, 5], ['All healthy: 6 of 6 nodes up, strong links, quick pings', 233, 5, ok, 6], ['All healthy: 6 of 6 nodes up, strong links, quick pings', 238, 4, ok, 5],
+    ['The link to the outbuilding (.6) gets weaker', 204, 9, ok, 5], ['The link to the outbuilding (.6) gets weaker: fair', 166, 19, ok, 6], ['The link to the outbuilding (.6) gets weaker: fair', 131, 38, ok, 5],
+    ['The link to the outbuilding (.6) gets weaker: poor, slow pings', 92, 64, ok, 6], ['The link to the outbuilding (.6) gets weaker: poor, slow pings', 58, 97, ok, 6],
+    ['Node .6 drops off the mesh: alarm colours, horizon lines go out', null, 0, ok, 5], ['Node .6 is down', null, 0, ok, 6], ['Node .6 is down, and now the internet gets slow', null, 0, [[71, 1], [139, 1]], 6],
+    ['Node .6 is back; internet pings spike', 128, 41, [[168, 1], [204, 1]], 7], ['The internet loses a ping', 171, 18, [[212, 1], [0, 0]], 6], ['The internet settles', 203, 9, [[88, 1], [146, 1]], 8],
+    ['A busy access point: clients pile up on .4', 222, 6, [[31, 1], [64, 1]], 14], ['A busy access point: clients pile up on .4', 231, 5, ok, 21], ['A crowded access point: 30 and more clients on .4', 235, 4, ok, 31],
+    ['The crowd moves on', 236, 5, ok, 13], ['Everything has recovered', 237, 4, ok, 6], ['Everything has recovered', 235, 5, ok, 5]];
+  var i = 0, on = true, bar = document.getElementById('demo'), text = bar.querySelector('span'), stop = bar.querySelector('button');
+  window.demoAnswer = function (cmd) {
+    var f = S[i % S.length], w = (i * 7) % 5;
+    if (cmd.indexOf('internethtml') > -1) return '<table><tr> <th>Location</th> <th>Google</th> <th>OpenWRT</th> </tr><tr><th>Pings</th>' + f[3].map(function (p) { return '<th><span class="' + (p[1] ? 'green' : 'red') + 'dot"></span> &nbsp ' + (p[0] + (p[1] ? w : 83)) + ' ms</th>'; }).join('') + '</tr></table>';
+    if (cmd.indexOf('nodeshtml') < 0) return 'Simulated output.';
+    var out = '<table><tr> <th>Node IP</th> <th>Mesh</th> <th>Ping</th> <th>Link quality</th> <th>Wi-Fi clients</th> </tr>';
+    for (var n = 1; n <= 6; n++) {
+      var up = n < 6 || f[1] !== null, lamp = function (t) { return up ? '<span class=greendot' + t + ' onclick="flashNode(' + n + ')"></span>' : '<span class=reddot onclick="removeNode(' + n + ')"></span>'; };
+      var ms = n === 1 ? 0.1 : n === 6 ? f[2] + w / 5 : n === 5 ? 6 + w / 2 : 0.7 + ((i + n) % 4) * 0.4, tq = n === 6 ? f[1] : n === 5 ? 226 + w : 251 + (i + n) % 5;
+      out += '<tr><th>' + (n === 1 ? '192.168.2.1' : '<a href="#">192.168.2.' + n + '</a>') + '</th><th>' + lamp('') + '</th><th>' + lamp(' data-ms="' + ms.toFixed(3) + '"') + '</th><th>' +
+        (n === 1 ? 'this node' : !up ? 'no data' : tq + ' of 255, ' + (n === 6 ? 'via 192.168.2.5' : 'direct')) + '</th><th>' + (n === 1 || !up ? 'no data' : (n * 3) % 5 + ' on 2.4 GHz, ' + (n === 4 ? f[4] : (n * 5) % 7) + ' on 5 GHz') + '</th></tr>';
+    }
+    return out + '</table>Simulated data, script code version 1.01';
+  };
+  window.demoStart = function () {
+    for (var k = 0; k < 9; k++) myNodes();
+    var show = function () { text.textContent = S[i % S.length][0]; };
+    show();
+    setInterval(function () { if (on) { i++; show(); myNodes(); } }, 2400);
+    stop.addEventListener('click', function () { on = !on; stop.textContent = on ? 'Pause' : 'Play'; });
+  };
+})();
+function XHR(){} XHR.prototype.post=function(u,d,cb){var a=demoAnswer(d.cmd);if(/getapssid/.test(d.cmd))a='DemoWifi';if(/getmeshname/.test(d.cmd))a='DemoMesh';setTimeout(function(){cb({response:a})},0)};
+</script>
+
+<div id="haasmon">
+<h2>Maxwell Mesh Monitor</h2>
+
+<h3>Mesh nodes and internet connection <input id="buttonNodes" type="button" onclick="noderefresh()"> </h3>
+<p id="internet">Internet connection status will go here</p>
+<p id="nodes">Nodes will go here</p>
+<br>
+
+<h3>Test download from internet <input id="buttonDownload" type="button" onclick="myDownload()" value="Run"> </h3>
+<pre id="download">Test download result here</pre>
+<br>
+
+<h3>Speedtest of internet <input type="button" onclick="mySpeedtest()" value="Run"> </h3>
+<pre id="speedtest">Speedtest result here</pre>
+<br>
+
+<h3>Bandwidth between me and nodes <input type="button" onclick="myBandwidth()" value="Run"> </h3>
+<pre id="bandwidth">Bandwidth result here</pre>
+
+<br>
+<h3>Super-cool network map <input type="button" onclick="myMap()" value="Run"> </h3>
+<div id="map"><pre>Map link will appear here</pre></div>
+
+<br>
+<h3>Trace of path to each node <input type="button" onclick="myTraceall()" value="Run"> </h3>
+<pre id="traceall">Output will go here</pre>
+
+<br>
+<h3>Routing decision table for this node <input id="buttonBatctlo" type="button" onclick="myBatctlo()" value="Run"> </h3>
+<pre id="batctlo">Output will go here</pre>
+
+<br>
+<h3>Tails of mesh node logs <input type="button" onclick="myLogtails()" value="Run"> </h3>
+<pre id="logtails">Output will go here</pre>
+
+<br>
+<h3>Modify mesh node setup</h3>
+<form>
+  <label for="nodepass">Root Login Password:</label>
+  <input type="text" id="nodepass" value=""> <input type="button" value="Change Root Login Password" onclick="changenodepass()"><br><br>
+
+  <label for="apchange">Access Point SSID:</label> <input type="text" id="apssid" value="">
+  <label for="apchange">and Password:</label> <input type="text" id="appass" value="">
+  <input type="button" value="Change Access Point SSID and Password" onclick="changeapssidpass()"><br><br>
+
+  <label for="messchange">Hidden Mesh Name:</label> <input type="text" id="meshname" value="">
+  <label for="apchange">and Password:</label> <input type="text" id="meshpass" value="">
+  <input type="button" value="Change Hidden Mesh Name and Password" onclick="changemeshnamepass()"><br>
+</form>
+<input type="button" value="Show progress" onclick="showprogress('commandout')"><pre id="commandout">Command output here</pre>
+
+<br>
+<h3>Other misc setup</h3>
+<form>
+  <input type="button" value="Update these scripts from github" onclick="updatehaasmesh()"> <input type="button" value="Update the firmware from GitHub release" onclick="updatefirmware()">
+  <input type="button" value="Reboot node(s)" onclick="rebootnode()"> <input type="button" value="Reset node(s) to factory state" onclick="factoryreset()">
+  <br>
+<br>
+</form>
+<input type="button" value="Show progress" onclick="showprogress('othercommandout')"><pre id="othercommandout">Command output here</pre>
+
+<br>
+
+Maxwell mesh wifi is open-source, by DrAndyHaas. <a href="https://github.com/drandyhaas/haasmesh">All code available in github here.</a>
+</div>
+
+<script>
+window.onload = onLoad();
+var noderefreshtimer
+var noderefreshing
+function onLoad(){
+  noderefreshing=0
+  noderefresh()
+  postcmdval("/root/script/getapssid.sh","apssid")
+  postcmdval("/root/script/getmeshname.sh","meshname")
+}
+function noderefresh(){
+  if (noderefreshing){
+  noderefreshing=0
+  clearInterval(noderefreshtimer)
+  document.getElementById("buttonNodes").value="Start refreshing"
+  }
+  else {
+  noderefreshing=1
+  myNodes()
+  document.getElementById("buttonNodes").value="Stop refreshing"
+  noderefreshtimer = setInterval(myNodes,30000)
+  }
+}
+
+function changenodepass(){
+  if (confirm("Do you really want to change the root login password?")){
+  document.getElementById("commandout").innerHTML="working...";
+  postcmdtext("/root/script/setpasswds.sh "+shq(document.getElementById("nodepass").value),"commandout");
+  }
+}
+function changeapssidpass(){
+  if (confirm("Do you really want to change the access point SSID and password?")){
+  document.getElementById("commandout").innerHTML="working...";
+  postcmdtext("/root/script/bg.sh /root/script/setapssidpw.sh "+shq(document.getElementById("apssid").value)+" "+shq(document.getElementById("appass").value),"commandout");
+  }
+}
+function changemeshnamepass(){
+  if (confirm("Do you really want to change the hidden mesh name and password?")){
+  document.getElementById("commandout").innerHTML="working...";
+  postcmdtext("/root/script/bg.sh /root/script/setmeshssidpw.sh "+shq(document.getElementById("meshname").value)+" "+shq(document.getElementById("meshpass").value),"commandout");
+  }
+}
+
+function myNodes() {
+  //document.getElementById("internet").innerHTML="working...";
+  postcmd("/root/script/internethtml.sh","internet");
+  //document.getElementById("nodes").innerHTML="working...";
+  postcmd("/root/script/nodeshtml.sh","nodes");
+}
+function removeNode(n) {
+  if (confirm("Do you really want to forget about node "+n+"?")){
+    postcmd("/root/script/removenode.sh "+n,"nodes");
+    //postcmd("/root/script/nodeshtml.sh","nodes");
+  }
+}
+function flashNode(n) {
+  document.getElementById("othercommandout").innerHTML="Trying to flash LED on node "+n+"...";
+  postcmdtext("/root/script/flashlednode.sh "+n,"othercommandout");
+}
+
+function myTraceall() {
+  document.getElementById("traceall").innerHTML="working...";
+  postcmdtext("/root/script/traceall.sh","traceall");
+}
+function myBatctlo() {
+  document.getElementById("batctlo").innerHTML="working...";
+  postcmdtext("/root/script/batctlo.sh","batctlo");
+}
+function myDownload() {
+  document.getElementById("download").innerHTML="working...";
+  postcmdtext("/root/script/speed_download.sh","download");
+}
+function mySpeedtest() {
+  document.getElementById("speedtest").innerHTML="working...";
+  postcmdtext("/root/script/speedtest.sh","speedtest");
+}
+function myBandwidth() {
+  document.getElementById("bandwidth").innerHTML="working...";
+  postcmdtext("/root/script/speednodes.sh","bandwidth");
+}
+
+function updatehaasmesh() {
+  if (confirm("Do you really want to update the scripts (on all nodes if this is a hub!)?")){
+    document.getElementById("othercommandout").innerHTML="working...";
+    postcmdtext("/root/script/bg.sh /root/script/foreachnodeparallel.sh \" /root/script/updatehaasmesh.sh \" ","othercommandout");
+  }
+}
+function factoryreset() {
+  if (confirm("FACTORY RESET (on ALL NODES, the hub included, if this is the hub)?\n\nEvery node goes back to what its installed image holds. After a firmware update from a release that means: Wi-Fi OFF, no root password, and the hub loses its keys to the nodes. A node without a cable (master bedroom, barn, garage/shed) can then only be recovered on site by re-flashing your local image.\n\nReally reset?")){
+    document.getElementById("othercommandout").innerHTML="working...";
+    postcmdtext("/root/script/foreachnodeparallel.sh \" /root/script/factoryreset10s.sh & \" ","othercommandout");
+  }
+}
+function rebootnode() {
+  if (confirm("Do you really want to reboot (on ALL NODES if this is a hub!)?")){
+    document.getElementById("othercommandout").innerHTML="working...";
+    postcmdtext("/root/script/foreachnodeparallel.sh \" /root/script/reboot10s.sh & \" ","othercommandout");
+  }
+}
+function updatefirmware() {
+  if (confirm("Update the firmware (on ALL NODES if this is the hub)?\n\nEvery node first downloads and checks its image. Only if all succeed do they flash and reboot, the hub last. The mesh is down for a few minutes.")){
+    document.getElementById("othercommandout").innerHTML="working...";
+    postcmdtext("/root/script/bg.sh /root/script/updateall.sh","othercommandout");
+  }
+}
+
+function myLogtails() {
+  document.getElementById("logtails").innerHTML="working...";
+  postcmdtext("/root/script/foreachnode.sh \"logread|tail\" ","logtails");
+}
+function myMap() {
+  document.getElementById("map").innerHTML="working...";
+  postcmd("/root/script/makebatmap.sh","map");
+}
+
+// single-quote a value so the shell on the node reads back exactly what was typed
+function shq(v) { return "'" + String(v).replace(/'/g, "'\\''") + "'"; }
+function postcmd(cmd,elem) {
+    (new XHR()).post("#", {"cmd":cmd}, function(x) {
+        document.getElementById(elem).innerHTML = x.response ;
+    });
+}
+// for command output that is plain text: it can contain names chosen by other devices (host names, log lines),
+// so it is shown as text and never read as HTML
+function postcmdtext(cmd,elem) {
+    (new XHR()).post("#", {"cmd":cmd}, function(x) {
+        document.getElementById(elem).textContent = x.response ;
+    });
+}
+function showprogress(elem) { postcmdtext("/root/script/bg.sh --show",elem); }
+function postcmdval(cmd,elem) {
+    (new XHR()).post("#", {"cmd":cmd}, function(x) {
+        document.getElementById(elem).value = x.response ;
+    });
+}
+
+</script>
+
+<style>
+.reddot {
+  height: 15px;
+  width: 15px;
+  background-color: #d00;
+  border-radius: 50%;
+  display: inline-block;
+}
+</style>
+
+<style>
+.yellodot {
+  height: 15px;
+  width: 15px;
+  background-color: #dd0;
+  border-radius: 50%;
+  display: inline-block;
+}
+</style>
+
+<style>
+.greendot {
+  height: 15px;
+  width: 15px;
+  background-color: #0d0;
+  border-radius: 50%;
+  display: inline-block;
+}
+</style>
+
+<style>
+table {
+  border-collapse: collapse;
+  border-spacing: 0;
+  width: 100%;
+  border: 1px solid #ddd;
+}
+
+th, td {
+  text-align: center;
+  padding: 8px;
+}
+
+tr:nth-child(even) {
+  background-color: #f2f2f2;
+}
+</style>
+
+</div>
+<script>
+// Monitor page: graded lamps, change marks, history, summary and light show, all from the tables the page itself
+// loads. Only the effects switch is stored, in the browser.
+(function () {
+	'use strict';
+	// steps, also in README.md: [good below, fair below] in ms or clients; link quality (0-255): [good from, fair from]
+	const LIMITS = {
+		nodes: [10, 50],
+		internet: [50, 150],
+		tq: [200, 120],
+		clients: [15, 30]
+	};
+	const SEGMENTS = 16, BAND = 8, LINES = 8;  // link bar, client bar per band, banner
+	const FX = 'haasmesh-effects', MODES = ['full', 'calm', 'off'];
+	const KEEP = 30; // refreshes remembered per lamp
+	const NODE = /^192\.168\.2\.([1-9]|1[0-9])$/, NUM = /^\d{1,5}(\.\d{1,6})?$/;
+	const TQ = /^(\d{1,3}) of 255, (direct|via (another node|[\d.]+))$/;
+	const CLIENTS = /^(\d{1,3}) on (2\.4|5) GHz(?:, (\d{1,3}) on 5 GHz)?$/;
+	const root = document.getElementById('haasmon');
+	if (!root) return;
+	const seen = { nodes: new Map(), internet: new Map() };
+
+	const add = (cls, text) => {
+		const e = document.createElement('span');
+		e.className = 'hm-x ' + cls;
+		e.textContent = text;
+		return e;
+	};
+	const num = s => NUM.test(s) ? Number(s) : null;
+	const fmt = ms => (ms < 9.95 ? ms.toFixed(1) : Math.round(ms)) + ' ms';
+	const step = (v, lim) => v < lim[0] ? 'good' : v < lim[1] ? 'fair' : 'poor';
+	const height = n => String.fromCharCode(0x2581 + Math.max(0, Math.min(6, Math.floor(n))));
+
+	// segments, the first `lit` of them on; those that differ from `was` fade one after the other
+	function segments(cls, count, lit, was) {
+		const e = add(cls, '');
+		for (let i = 0; i < count; i++) {
+			const s = document.createElement('i');
+			if (i < lit) s.className = i < was ? 'hm-on' : 'hm-on hm-in';
+			else if (i < was) s.className = 'hm-out';
+			s.style.setProperty('--h-i', i < lit ? i - was : was - 1 - i);
+			e.appendChild(s);
+		}
+		return e;
+	}
+
+	// change mark, lights, history. now: state (compared), was (its words), bar (one character)
+	function mark(id, key, cell, live, now, lights) {
+		const past = seen[id].get(key) || [], last = past[past.length - 1];
+		live.set(key, past.concat(now).slice(-KEEP));
+		const same = (a, b) => a === b || (a === 'up' && b.startsWith('up')) || (b === 'up' && a.startsWith('up'));
+		if (last && !same(last.state, now.state)) {
+			cell.classList.add('hm-changed');
+			cell.parentNode.classList.add('hm-row');
+			cell.appendChild(add('hm-was', 'was ' + last.was));
+		}
+		const row = add('hm-lights', '');
+		for (const e of lights ? lights(last, live.get(key)) : []) row.appendChild(e);
+		row.appendChild(add('hm-hist', live.get(key).map(s => s.bar).join('')));
+		cell.appendChild(row);
+	}
+
+	// the up/down lamps the scripts print
+	function lamp(id, key, cell, live) {
+		const el = cell && cell.querySelector('.greendot, .reddot');
+		if (!el) return null;
+		const lim = LIMITS[id], up = el.classList.contains('greendot');
+		// a node's time is in data-ms; an internet time is the text "12.3 ms" behind the lamp
+		const ms = num(id === 'nodes' ? el.dataset.ms || '' : cell.textContent.trim().replace(/\s*ms$/, ''));
+		const now = !up ? { state: 'down', was: 'DOWN', bar: '\u00d7', cls: 'lost', v: 1 } : ms === null ? { state: 'up', was: 'UP', bar: '\u2582', cls: 'none', v: .1 } :
+			{ state: 'up' + step(ms, lim), was: fmt(ms), bar: height(ms < lim[1] ? ms / lim[1] * 5 : ms < lim[1] * 2 ? 5 : 6),
+				cls: step(ms, lim), v: Math.max(.08, Math.min(1, ms / lim[1] / 1.5)).toFixed(2) };
+		if (up && ms !== null) {
+			el.classList.add('hm-' + step(ms, lim));
+			el.appendChild(add('hm-ms', ' ' + fmt(ms)));
+			const slow = Math.min(ms / lim[1], 2);   // pulse: 2 s and faint to 6 s and heavy
+			el.style.setProperty('--h-t', (2 + slow * 2).toFixed(2) + 's');
+			el.style.setProperty('--h-a', (.25 + slow * .35).toFixed(2));
+			if (id === 'internet') cell.classList.add('hm-moved');
+		}
+		// red means "not both pings answered"; a time means one did
+		else if (!up && id === 'internet' && ms !== null) el.appendChild(add('hm-ms', ' 1 of 2 lost'));
+		// internet: one meter column per remembered refresh
+		mark(id, key, cell, live, now, id === 'internet' && ((last, all) => {
+			const e = add('hm-vu', '');
+			for (const s of all) {
+				const c = document.createElement('i');
+				c.className = 'hm-c-' + s.cls + (s === now ? ' hm-in' : '');
+				c.style.setProperty('--h-v', s.v);
+				e.appendChild(c);
+			}
+			return [e];
+		}));
+		return { up: up, ms: up ? ms : null };
+	}
+
+	// link quality and clients are text: a lamp with a word goes in front
+	function grade(kind, key, cell, live) {
+		if (!cell || cell.textContent.trim() === 'this node') return;
+		const text = cell.textContent.trim(), m = (kind === 'tq' ? TQ : CLIENTS).exec(text), lim = LIMITS[kind];
+		let v = m ? Number(m[1]) + (kind === 'tq' ? 0 : Number(m[3] || 0)) : null;
+		if (kind === 'tq' ? v > 255 : m && m[2] === '5' && m[3]) v = null;
+		const lit = {};
+		let cls = 'none', says = 'NO DATA', bar = '\u00b7';
+		if (v !== null && kind === 'tq') {
+			cls = v >= lim[0] ? 'good' : v >= lim[1] ? 'fair' : 'poor';
+			says = cls.toUpperCase();
+			bar = height(v / 255 * 6);
+			lit.tq = Math.max(v ? 1 : 0, Math.round(v / 255 * SEGMENTS));
+		} else if (v !== null) {
+			cls = v ? step(v, lim) : 'none';
+			says = v ? { good: 'OK', fair: 'BUSY', poor: 'CROWDED' }[cls] : 'NONE';
+			bar = height(v / lim[1] * 6);
+			const part = n => Math.min(BAND, Math.ceil(n / lim[1] * BAND));
+			lit[m[2]] = part(m[1]);
+			if (m[3]) lit[5] = part(m[3]);
+		}
+		if (text === 'no data') cell.classList.add('hm-moved');
+		cell.insertBefore(add('hm-lamp hm-' + cls, says), cell.firstChild);
+		mark('nodes', key, cell, live, { state: says, was: v === null ? 'no data' : String(v), bar: bar, lit: lit }, last =>
+			Object.keys(lit).sort().map(k => {
+				const row = segments('hm-bar hm-c-' + cls, k === 'tq' ? SEGMENTS : BAND, lit[k], last && last.lit[k] || 0);
+				if (k === 'tq') return row;
+				const e = add('hm-band', k + 'G');
+				e.appendChild(row);
+				return e;
+			}));
+	}
+
+	// banner: lit horizon lines = share of nodes up; any node down = alarm colours
+	const title = root.querySelector('h2'), state = add('hm-state', '');
+	let sky = segments('hm-sky', LINES, 0, 0), before = 0;
+	function banner(good, total) {
+		const lit = good === total ? LINES : good ? Math.max(1, Math.min(LINES - 1, Math.round(LINES * good / total))) : 0;
+		const next = segments('hm-sky', LINES, lit, before);
+		sky.replaceWith(next);
+		sky = next;
+		before = lit;
+		root.classList.toggle('hm-alarm', good < total);
+		state.textContent = good === total ? 'All ' + total + ' nodes up' : (total - good) + ' of ' + total + ' nodes down';
+	}
+
+	const sum = add('hm-sum', '');
+	function table(id) {
+		const t = document.querySelector('#' + id + ' table');
+		if (!t || t.classList.contains('hm-done')) return;
+		t.classList.add('hm-done');
+		const live = new Map();
+		let total = 0, good = 0, worst = null, where = '';
+		const down = [];
+		for (const row of t.rows) {
+			const name = row.cells[0] ? row.cells[0].textContent.trim() : '';
+			if (row === t.rows[0] || (id === 'nodes' ? !NODE.test(name) : name !== 'Pings')) continue;
+			const got = [1, 2].map(i => lamp(id, name + '/' + i, row.cells[i], live));
+			if (id !== 'nodes') continue;
+			grade('tq', name + '/tq', row.cells[3], live);
+			grade('clients', name + '/clients', row.cells[4], live);
+			total++;
+			if (got.every(s => s && s.up)) good++;
+			else down.push(name.slice(name.lastIndexOf('.')));
+			const ms = got[1] ? got[1].ms : null;
+			if (ms !== null && (worst === null || ms > worst)) { worst = ms; where = name; }
+		}
+		seen[id] = live;
+		if (total) {
+			if (title) banner(good, total);
+			sum.textContent = good + ' of ' + total + ' nodes up' + (down.length ? ' (down: ' + down.join(', ') + ')' : '') + ' | worst ping ' +
+				(worst === null ? 'not known' : fmt(worst) + ' (' + where + ')') +
+				' | last refresh ' + new Date().toTimeString().slice(0, 8);
+		}
+	}
+
+	// effects switch: the CSS does the rest
+	const slow = matchMedia('(prefers-reduced-motion: reduce)'), panel = add('hm-fx', 'Effects '), note = add('hm-why', '');
+	let fx = MODES[0];
+	try { const v = localStorage.getItem(FX); if (MODES.includes(v)) fx = v; } catch (e) {}
+	const buttons = MODES.map(m => {
+		const b = document.createElement('button');
+		b.type = 'button';
+		b.textContent = m;
+		b.addEventListener('click', () => {
+			fx = m;
+			try { localStorage.setItem(FX, fx); } catch (e) {}
+			show();
+		});
+		panel.appendChild(b);
+		return b;
+	});
+	function show() {
+		const now = slow.matches && fx === 'full' ? 'calm' : fx;
+		for (const m of MODES) root.classList.toggle('hm-' + m, m === now);
+		for (const b of buttons) { b.ariaPressed = String(b.textContent === fx); b.classList.toggle('hm-sel', b.textContent === fx); }
+		note.textContent = now === fx ? '' : 'calm, because this device asks for reduced motion';
+	}
+	slow.addEventListener('change', show);
+	panel.appendChild(note);
+	show();
+	if (title) {
+		title.appendChild(sky);
+		title.appendChild(state);
+		title.after(panel);
+	}
+
+	for (const id of ['nodes', 'internet']) {
+		const box = document.getElementById(id);
+		if (!box) continue;
+		const run = () => { try { table(id); } catch (e) { /* the page's own table stays as it is */ } };
+		new MutationObserver(run).observe(box, { childList: true });
+		run();
+	}
+	const nodes = document.getElementById('nodes'), l = LIMITS;
+	if (!nodes) return;
+	nodes.parentNode.insertBefore(sum, document.getElementById('internet'));
+	nodes.after(add('hm-note', 'Good / fair / poor: node ping under ' + l.nodes.join(' / ') + ' ms / more; internet under ' + l.internet.join(' / ') +
+		' ms / more; link quality from ' + l.tq.join(' / ') + ' / less. Light bars: link of 255, clients of ' + l.clients[1] + ' per band. Small bars: last ' + KEEP +
+		' refreshes, \u00d7 = down, \u00b7 = no data; kept in this page only, cleared on reload.'));
+})();
+</script>
+<script>demoStart();</script></body></html>

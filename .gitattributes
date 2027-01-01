@@ -3,3 +3,8 @@
 * text=auto eol=lf
 *.sh text eol=lf
 *.lua text eol=lf
+# pictures for people reading the repository: not packed into the scripts release (script/signscripts.sh), nodes have little flash
+docs/theme-preview export-ignore
+*.png binary
+*.webm binary
+*.mp4 binary

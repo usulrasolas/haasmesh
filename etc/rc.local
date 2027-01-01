@@ -20,6 +20,5 @@ if cat /sys/firmware/devicetree/base/model |grep -q "Linksys EA8300"; then
   cat /sys/devices/system/cpu/cpufreq/policy0/cpuinfo_cur_freq
 fi
 
-iperf3 -s &
 /root/script/delayedmonstart.sh &
 exit 0

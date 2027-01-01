@@ -19,6 +19,7 @@ hardware can prove are listed in [docs/DEVICE-REPORT.md](docs/DEVICE-REPORT.md) 
 | Brief a helper agent (coordinator on a PC, build and flash on a laptop) | [docs/handoff/](docs/handoff/) |
 | Understand why the network is laid out this way | [docs/superpowers/specs/](docs/superpowers/specs/) |
 | See what comes after the migration | [docs/ROADMAP.md](docs/ROADMAP.md) |
+| Lock the network down in an emergency, or let an assistant read the logs | [docs/LOCKDOWN.md](docs/LOCKDOWN.md) |
 | Build images, sign releases, run the tests | this file |
 
 ## The network in one screen
@@ -47,7 +48,8 @@ hardware can prove are listed in [docs/DEVICE-REPORT.md](docs/DEVICE-REPORT.md) 
   downloaded and checked everywhere before any node flashes, the hub last.
 - **Hardening**: data from other devices (alfred, DHCP names, scan results) is validated and escaped; the monitor tab needs a login,
   POST and a session token; the web interface is on HTTPS; SSH pins host keys on first contact.
-- **A test suite** (`sh tests/run.sh`, 14 files) that runs on the build machine with BusyBox `ash`, the shell the nodes use.
+- **A synthwave look** for the web interface, the monitor page, the ssh login banner and the prompt (see "Look"; [preview](docs/theme-preview/)).
+- **A test suite** (`sh tests/run.sh`, 15 files) that runs on the build machine with BusyBox `ash`, the shell the nodes use.
 - **Prototype, not wired in:** a channel planner that assigns channels from what the radios actually hear
   ([findings](docs/superpowers/specs/2026-12-31-channel-planner-spike.md)).
 
@@ -115,6 +117,8 @@ Optional presets, in the same file, make a flashed node need nothing typed on it
 <pre>
 ROOT_PW='root password, 8 or more characters'      # REQUIRED for local images (stored as a hash). Without it any device on the LAN is root; HAASMESH_ALLOW_NO_ROOT_PW=1 overrides
 SSH_PUBKEY='ssh-ed25519 AAAA... you@laptop'          # your own PUBLIC key, authorised on every node
+RECOVERY_PUBKEY='ssh-ed25519 AAAA... recovery'      # second owner key, kept offline (docs/LOCKDOWN.md)
+WATCH_PUBKEY='ssh-ed25519 AAAA... watch'            # read-only key for an assistant (docs/LOCKDOWN.md)
 AP_SSID='your Wi-Fi name'                            # used by a node once it has joined (otherwise HaasMeshWifi)
 TIMEZONE='America/Chicago'                           # a zone name from /usr/share/zoneinfo
 </pre>
@@ -173,6 +177,37 @@ A node on 19.07 or 21.02 cannot write a factory image at all (its upgrade code p
 Full steps and stop conditions are in RUNBOOK.md section 3b. Later 25.12 to 25.12 updates need none of this.
 
 A freshly flashed node (other than the R4S, which is the hub from its first boot) never serves DHCP: only the R4S does (the build writes `dhcp.lan.ignore=1` into the image only; it is not in `etc/`, so script updates never touch it).
+
+Look (on by default). `theme/` puts one stylesheet on top of LuCI's own Bootstrap theme, plus a login banner and prompt for interactive ssh sessions; commands sent over ssh are not affected.
+It adds no packages, loads nothing from the internet and changes no behaviour.
+
+The theme files stay under 40 KB together; 8 KB of that are kept free for menu icons.
+
+With it on, the monitor page's lamps are graded in steps:
+
+| Lamp | Good | Fair | Poor |
+|---|---|---|---|
+| nodes | under 10 ms | under 50 ms | from there on |
+| internet | under 50 ms | under 150 ms | from there on |
+| link quality | 200 or more | 120 or more | below |
+| Wi-Fi clients | under 15 | under 30 | from there on |
+
+A lamp that changed since the last refresh flashes once and says what it was; small bars show the last 30 refreshes (kept in the open page only, gone on reload).
+
+The light show follows the same values: light bars for link quality and clients per band, a lamp pulse that gets slower and heavier with the ping time,
+a meter for the internet pings, a banner whose horizon goes out line by line as nodes drop and turns to alarm colours.
+The "Effects" switch on the page sets it to full, calm (nothing loops or flashes) or off (lamps and text only); the browser remembers it.
+A device set to reduced motion never gets more than calm. [docs/theme-preview/demo.html](docs/theme-preview/demo.html) plays it all with simulated data.
+
+A node's time is that of the first of the two pings the table script always made. Link quality is batman-adv's own figure (0 to 255) for the route
+from the node you are looking at, and the clients are what each node publishes every minute for the map; both columns are there with the plain look too, as text.
+"No data" means a node reported nothing usable. The steps are starting points, set at the top of `theme/synth.js`.
+<pre>
+HAASMESH_THEME=0 haasmesh/script/setupnodebuild.sh rt3200   # build an image with the plain look instead
+sh /root/script/theme.sh off                                # on a running node: plain look now, kept by script updates ("on" brings it back)
+</pre>
+A firmware update brings back whatever that image was built with, so build releases with the same setting. System, "Language and Style" still offers the stock themes.
+[docs/theme-preview/](docs/theme-preview/) has pictures and matching colours for your own terminal program.
 
 Updating nodes (firmware and scripts)
 <pre>

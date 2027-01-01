@@ -15,6 +15,14 @@ if [ -s "$P/rootpw.hash" ]; then
   rm -f "$P/rootpw.hash"
 fi
 
+# keys only: a node built with the owner's key takes no SSH passwords (script/setupnodebuild.sh)
+if [ -e "$P/keys-only" ]; then
+  uci set "dropbear.@dropbear[0].PasswordAuth=off"
+  uci set "dropbear.@dropbear[0].RootPasswordAuth=off"
+  uci commit dropbear
+  rm -f "$P/keys-only"
+fi
+
 # time zone: only when the node is still on the default
 if [ -s "$P/timezone" ]; then
   zone=$(sed -n 1p "$P/timezone"); rule=$(sed -n 2p "$P/timezone")

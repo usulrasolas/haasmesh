@@ -1,0 +1,10 @@
+{#
+ HaasMesh look: LuCI's own Bootstrap page header, in its dark mode, plus one stylesheet and one small script on top.
+-#}
+{%
+	import { stat } from 'fs';
+	// file date in the address: no old copy after an update
+	const file = f => `${media}/${f}?v=${stat('/www/luci-static/haasmesh/' + f)?.mtime ?? 0}`;
+	const page = render(() => include('themes/bootstrap/header', { theme: 'bootstrap-dark' }));
+	print(replace(page, '</head>', `<link rel="stylesheet" href="${file('synth.css')}"><script defer src="${file('synth.js')}"></script></head>`));
+-%}

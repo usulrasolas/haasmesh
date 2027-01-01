@@ -28,6 +28,10 @@ did "service zone is named"             "set firewall.haas_service.name=service"
 did "service zone covers the interface" "add_list firewall.haas_service.network=service"
 did "service zone accepts input"        "set firewall.haas_service.input=ACCEPT"
 did "service zone forwards nothing"     "set firewall.haas_service.forward=REJECT"
+did "internet side: unasked-for traffic is dropped silently" "set firewall.@zone[1].input=DROP"
+did "internet side: what is dropped is logged"   "set firewall.@zone[1].log=1"
+did "internet side: logging is rate-limited"     "set firewall.@zone[1].log_limit=10/minute"
+did "the log buffer is big enough to look back"  "set system.@system[0].log_size=1024"
 check "changes are committed" grep -q "^commit" "$LOG"
 
 # Review Focus 1: a re-run after an update that kept the config changes nothing

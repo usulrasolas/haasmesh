@@ -112,11 +112,14 @@ Default, open to change: a page in the R4S's own web interface behind its login,
 
 Gate: the old page is gone from every node. The feature set is then locked.
 
+## Decisions changed
+- **Key-only SSH on nodes: now adopted** (31 December 2026), with an offline recovery key so a lost key is not a reset of every unit. Built; see [LOCKDOWN.md](LOCKDOWN.md).
+- **One root password per node: proposed**, derived on the owner's PC from one offline master secret, with only the hash on each node. Not built.
+
 ## Decided against
 | Item | Why |
 |---|---|
 | DNSSEC validation, for now | It fails closed when the clock is wrong, and the R4S has no clock battery. |
-| Key-only SSH, or one root password per node | A lost key or list means a reset on every unit. Owner's decision. |
 | Automatic reboots | They turn one fault into a loop. |
 | Radar-shared 5 GHz channels | A unit must leave the channel on radar, dropping its clients. |
 | Each node choosing its own channel | Uncoordinated; the hub decides. |
